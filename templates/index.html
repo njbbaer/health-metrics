@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <title>Health Metrics</title>
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css">
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <link href="/static/mock.css" rel="stylesheet">
+  <script src="/static/data.js"></script>
+  <script src="/static/images.js"></script>
+  <script src="/static/router.js"></script>
+  <script src="/static/app.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"></script>
+</head>
+<body class="h-dvh bg-base-100 text-base-content">
+  <!-- Line icons from Tabler (MIT), drawn at 24 px. The dumbbell is the one Tabler calls "barbell". -->
+  <svg class="hidden" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="icon-dumbbell" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h1"/><path d="M6 8h-2a1 1 0 0 0 -1 1v6a1 1 0 0 0 1 1h2"/><path d="M6 7v10a1 1 0 0 0 1 1h1a1 1 0 0 0 1 -1v-10a1 1 0 0 0 -1 -1h-1a1 1 0 0 0 -1 1"/><path d="M9 12h6"/><path d="M15 7v10a1 1 0 0 0 1 1h1a1 1 0 0 0 1 -1v-10a1 1 0 0 0 -1 -1h-1a1 1 0 0 0 -1 1"/><path d="M18 8h2a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-2"/><path d="M22 12h-1"/></g></symbol>
+    <symbol id="icon-treadmill" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3a1 1 0 1 0 2 0a1 1 0 0 0 -2 0"/><path d="M3 14l4 1l.5 -.5"/><path d="M12 18v-3l-3 -2.923l.75 -5.077"/><path d="M6 10v-2l4 -1l2.5 2.5l2.5 .5"/><path d="M21 22a1 1 0 0 0 -1 -1h-16a1 1 0 0 0 -1 1"/><path d="M18 21l1 -11l2 -1"/></g></symbol>
+    <symbol id="icon-stairstepper" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 5h-5v5h-5v5h-5v5h-5"/></g></symbol>
+    <symbol id="icon-weigh-in" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a4 4 0 0 1 4 -4h10a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-10a4 4 0 0 1 -4 -4v-10"/><path d="M12 7c1.956 0 3.724 .802 5 2.095l-2.956 2.904a3 3 0 0 0 -2.038 -.799a3 3 0 0 0 -2.038 .798l-2.956 -2.903a6.979 6.979 0 0 1 5 -2.095"/></g></symbol>
+  </svg>
+  <div x-data="app()" x-cloak class="h-full">
+    <!-- The feed stays rendered behind other screens; each other screen is rebuilt when its URL changes. -->
+    <div x-show="route.name === 'feed'" x-data="feedPage()" class="flex h-full flex-col">
+      <main class="mx-auto max-w-md min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-4 pt-5 pb-6">
+        <template x-for="day in days" :key="day.day">
+          <section class="mb-6">
+            <h2 class="mb-1">
+              <button type="button" class="block w-full rounded-box px-1 py-1 text-left active:bg-base-200" @click="openNote(day)">
+                <span class="flex items-center gap-1.5 text-sm font-semibold text-base-content/75">
+                  <span x-text="day.label"></span>
+                  <svg x-show="!day.note" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-3.5 text-base-content/75" aria-label="Add note"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>
+                </span>
+                <span x-show="day.note" class="mt-0.5 block text-sm font-normal italic text-base-content/75" x-text="day.note"></span>
+              </button>
+            </h2>
+            <div x-show="day.items.length" class="list rounded-box bg-base-200 text-base">
+              <template x-for="item in day.items" :key="item.key">
+                <a :href="item.href" class="list-row items-center py-3 active:bg-base-300">
+                  <div class="grid size-10 place-items-center overflow-hidden rounded-box bg-base-300 text-base-content/75">
+                    <img x-show="item.icon" :src="item.icon" alt="" loading="lazy" class="size-full object-contain p-0.5">
+                    <svg x-show="!item.icon" class="size-6"><use :href="`#icon-${item.glyph}`"/></svg>
+                  </div>
+                  <div class="list-col-grow min-w-0">
+                    <div class="font-semibold" x-text="item.title"></div>
+                    <div class="mt-1 flex flex-wrap gap-1.5 tabular-nums">
+                      <template x-for="part in item.parts"><span class="badge badge-neutral" x-text="part"></span></template>
+                    </div>
+                    <p x-show="item.note" class="mt-1 truncate text-sm italic text-base-content/75" x-text="item.note"></p>
+                  </div>
+                </a>
+              </template>
+            </div>
+            <p x-show="!day.items.length" class="rounded-box bg-base-200 px-4 py-3 text-base-content/75">Nothing logged yet</p>
+          </section>
+        </template>
+        <div class="text-center">
+          <button class="btn btn-ghost btn-xs text-base-content/75" @click="reset()">Reset mock data</button>
+        </div>
+      </main>
+
+      <nav class="shrink-0 border-t border-base-300 bg-base-200 py-3">
+        <div class="mx-auto grid max-w-md grid-cols-3 gap-2 px-4">
+          <a href="/exercises" class="btn btn-neutral h-14 text-base">Exercise</a>
+          <a href="/cardio/new" class="btn btn-neutral h-14 text-base">Cardio</a>
+          <a href="/weigh-ins/new" class="btn btn-neutral h-14 text-base">Weigh-in</a>
+        </div>
+      </nav>
+
+      <dialog x-ref="noteDialog" aria-label="Day note" class="modal modal-bottom sm:modal-middle sm:items-start sm:pt-20">
+        <div class="modal-box sm:max-w-md">
+          <form class="space-y-4" @submit.prevent="saveNote()">
+            <label class="block">
+              <span class="mb-1 block px-1 text-xs uppercase tracking-wide text-base-content/75" x-text="`Note · ${noteDay.label}`"></span>
+              <textarea class="textarea w-full text-base" rows="3" x-model="noteDraft"></textarea>
+            </label>
+            <div class="grid grid-cols-2 gap-2 pt-2">
+              <button type="button" class="btn btn-ghost h-12" @click="$refs.noteDialog.close()">Cancel</button>
+              <button class="btn btn-primary h-12">Save</button>
+            </div>
+          </form>
+        </div>
+        <form method="dialog" class="modal-backdrop"><button>Close</button></form>
+      </dialog>
+    </div>
+
+    <template x-for="r in (route.name === 'feed' ? [] : [route])" :key="r.url">
+      <div class="h-full">
+        <template x-if="r.name === 'picker'">
+          <div x-data="pickerPage()" class="flex h-full flex-col">
+            <header class="shrink-0 bg-base-100">
+              <div class="mx-auto flex max-w-md items-center gap-2 px-4 py-2">
+                <a href="/" class="btn btn-ghost btn-square btn-lg" aria-label="Back" @click.prevent="goBack()">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="size-6"><path d="M15 18l-6-6 6-6"/></svg>
+                </a>
+                <input type="search" x-model="q" @input="choosingKind = false" placeholder="Search or create" class="input input-lg w-full" autocomplete="off">
+              </div>
+            </header>
+
+            <main class="mx-auto max-w-md min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-6">
+              <div x-show="canCreate" class="mb-3 rounded-box bg-base-200 p-3">
+                <button x-show="!choosingKind" class="btn btn-soft btn-primary btn-lg btn-block h-auto min-h-12 py-3" @click="choosingKind = true">
+                  <span x-text="`Create “${query}”`"></span>
+                </button>
+                <div x-show="choosingKind">
+                  <div class="grid gap-2">
+                    <button class="btn btn-primary btn-lg" @click="create('weighted')">Weight and reps</button>
+                    <button class="btn btn-lg" @click="create('bodyweight')">Reps (bodyweight)</button>
+                    <button class="btn btn-lg" @click="create('timed')">Time</button>
+                  </div>
+                </div>
+              </div>
+
+              <div x-show="filtered.length" class="list rounded-box bg-base-200">
+                <template x-for="ex in filtered" :key="ex.id">
+                  <a :href="'/entries/new?exercise=' + ex.id" class="list-row items-center active:bg-base-300">
+                    <div class="grid size-10 place-items-center overflow-hidden rounded-box bg-base-300 text-base-content/75">
+                      <img x-show="$store.icons[ex.id]" :src="$store.icons[ex.id]" alt="" loading="lazy" class="size-full object-contain p-0.5">
+                      <svg x-show="!$store.icons[ex.id]" class="size-6"><use href="#icon-dumbbell"/></svg>
+                    </div>
+                    <span class="list-col-grow text-lg" x-text="ex.name"></span>
+                    <span class="badge" :class="ex.doneToday ? 'badge-primary' : 'badge-ghost'" x-text="ex.label"></span>
+                  </a>
+                </template>
+              </div>
+            </main>
+          </div>
+        </template>
+
+        <template x-if="r.name === 'entry'">
+          <div x-data="exercisePage(r)" class="flex h-full flex-col">
+            <header class="shrink-0 bg-base-100">
+              <div class="mx-auto flex max-w-md items-center gap-1 px-4 py-2">
+                <a href="/" class="btn btn-ghost btn-square btn-lg" aria-label="Back" @click.prevent="goBack()">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="size-6"><path d="M15 18l-6-6 6-6"/></svg>
+                </a>
+                <!-- Taps anywhere on the icon and name pass through to the button underneath, except on the date. -->
+                <div class="relative flex min-w-0 flex-1 items-center">
+                  <button type="button" class="absolute inset-0 rounded-box active:bg-base-200" aria-label="Edit exercise" @click="openEdit()"></button>
+                  <div class="pointer-events-none relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-box bg-base-200 text-base-content/75">
+                    <img x-show="iconUrl" :src="iconUrl" alt="" class="size-full object-contain p-1">
+                    <svg x-show="!iconUrl" class="size-6"><use href="#icon-dumbbell"/></svg>
+                  </div>
+                  <div class="pointer-events-none relative ml-3 min-w-0 flex-1">
+                    <h1 class="truncate text-xl font-semibold" x-text="exercise.name"></h1>
+                    <div class="pointer-events-auto relative w-fit">
+                      <button type="button" class="flex items-center gap-1.5 py-0.5 pr-2 text-sm text-base-content/75" @click="pickDate()">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-3.5"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>
+                        <span x-text="dayLabel(day)"></span>
+                      </button>
+                      <input type="date" x-ref="date" class="sr-only" required :max="today" :value="day" @change="setDay($event)">
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </header>
+
+            <main class="mx-auto max-w-md min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-6">
+              <form id="entry-form" @submit.prevent="save()">
+              <a x-show="last" :href="lastHref" class="block mb-4 rounded-box bg-base-200 px-4 py-3 active:bg-base-300">
+                <div class="text-xs uppercase tracking-wide text-base-content/75">
+                  Last time · <span x-text="last ? dayLabel(last.day) : ''"></span>
+                </div>
+                <div class="mt-2 flex flex-wrap gap-1.5 tabular-nums">
+                  <template x-for="part in lastParts"><span class="badge badge-lg badge-neutral" x-text="part"></span></template>
+                </div>
+                <p x-show="last?.notes" class="mt-2 text-sm italic text-base-content/75" x-text="last?.notes"></p>
+              </a>
+              <section x-show="!last" class="mb-4 rounded-box bg-base-200 px-4 py-3">
+                <div class="text-xs uppercase tracking-wide text-base-content/75">Last time</div>
+                <div class="mt-2 text-lg text-base-content/75">None</div>
+              </section>
+
+              <div class="mb-1 flex gap-2 text-center text-xs uppercase tracking-wide text-base-content/75">
+                <span class="w-5 shrink-0"></span>
+                <template x-for="f in fields" :key="f.key"><span class="flex-1" x-text="f.label"></span></template>
+                <span class="w-9 shrink-0"></span>
+              </div>
+              <div class="space-y-4">
+                <template x-for="(row, i) in rows" :key="row.key">
+                  <div class="flex items-center gap-2">
+                    <span class="w-5 shrink-0 text-center tabular-nums text-base-content/75" x-text="i + 1"></span>
+                    <template x-for="f in fields" :key="f.key">
+                      <div class="join min-w-0 flex-1">
+                        <button type="button" class="btn btn-neutral join-item h-12 w-11 px-0 text-xl" @click="bump(row, f, -1)">−</button>
+                        <input type="number" :aria-label="`Set ${i + 1} ${f.label}`" :min="f.signed ? null : 0" @click="$event.target.select()" :step="f.whole ? 1 : 'any'" :required="!f.optional" :inputmode="f.whole ? 'numeric' : 'decimal'" :placeholder="f.optional ? '0' : null" class="input join-item h-12 w-full min-w-0 px-0 text-center text-xl font-semibold tabular-nums user-invalid:border-error" x-model.number="row[f.key]" @input="touch()">
+                        <button type="button" class="btn btn-neutral join-item h-12 w-11 px-0 text-xl" @click="bump(row, f, 1)">+</button>
+                      </div>
+                    </template>
+                    <button type="button" class="btn btn-square h-12 w-9 shrink-0" :class="armed === row.key ? 'btn-error' : 'btn-ghost text-base-content/75'" :aria-label="armed === row.key ? 'Tap again to remove' : 'Remove set'" @click="removeRow(i)">
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                    </button>
+                  </div>
+                </template>
+              </div>
+              <button type="button" x-ref="addSet" class="btn btn-dash btn-primary btn-block mt-6 h-14 text-base" @click="addSet()">+ Add set</button>
+
+              <details class="mt-4" x-init="$el.open = notes !== ''">
+                <summary class="btn btn-ghost btn-sm text-base-content/75">+ Note</summary>
+                <textarea x-model="notes" class="textarea mt-2 w-full text-base" rows="3"></textarea>
+              </details>
+
+              <div x-show="record" class="mt-6">
+                <button type="button" class="btn btn-block" :class="armed === 'delete' ? 'btn-error' : 'btn-ghost text-error'" @click="remove()" x-text="armed === 'delete' ? 'Tap again to delete' : 'Delete entry'"></button>
+              </div>
+              </form>
+            </main>
+
+            <div x-show="hasChanges" class="shrink-0 border-t border-base-300 bg-base-200 py-3">
+              <div class="mx-auto max-w-md space-y-3 px-4">
+                <div x-show="error" role="alert" class="alert alert-error py-2"><span x-text="error"></span></div>
+
+                <button type="submit" form="entry-form" class="btn btn-primary btn-block h-16 text-lg" :disabled="saving || !rows.length">
+                  <span x-show="saving" class="loading loading-spinner"></span>
+                  Save
+                </button>
+              </div>
+            </div>
+
+            <dialog x-ref="editDialog" aria-label="Edit exercise" class="modal modal-bottom sm:modal-middle sm:items-start sm:pt-20 outline-none" tabindex="-1">
+              <div class="modal-box sm:max-w-md">
+                <form class="space-y-4" @submit.prevent="saveEdit()">
+                  <label class="block">
+                    <span class="mb-1 block px-1 text-xs uppercase tracking-wide text-base-content/75">Name</span>
+                    <input type="text" x-ref="nameInput" required class="input w-full text-base" x-model="draft.name" @input="$el.setCustomValidity('')">
+                  </label>
+                  <label class="block">
+                    <span class="mb-1 block px-1 text-xs uppercase tracking-wide text-base-content/75">Note</span>
+                    <textarea class="textarea w-full text-base" rows="3" x-model="draft.notes"></textarea>
+                  </label>
+                  <div>
+                    <div class="mb-1 px-1 text-xs uppercase tracking-wide text-base-content/75">Icon</div>
+                    <div class="flex items-center gap-2">
+                      <div class="mr-1 grid size-16 shrink-0 place-items-center overflow-hidden rounded-box bg-base-200 text-base-content/75">
+                        <img x-show="draft.iconUrl" :src="draft.iconUrl" alt="" class="size-full object-contain p-1">
+                        <svg x-show="!draft.iconUrl" class="size-6"><use href="#icon-dumbbell"/></svg>
+                      </div>
+                      <button type="button" class="btn btn-neutral" @click="$refs.iconInput.click()" x-text="draft.iconUrl ? 'Replace' : 'Choose icon'"></button>
+                      <button type="button" x-show="draft.iconUrl" class="btn btn-ghost text-error" @click="removeImage('icon')">Remove</button>
+                    </div>
+                    <input type="file" accept="image/*" x-ref="iconInput" class="hidden" @change="iconChosen($event)">
+                  </div>
+                  <div>
+                    <div class="mb-1 px-1 text-xs uppercase tracking-wide text-base-content/75">Photo</div>
+                    <img x-show="draft.photoUrl" :src="draft.photoUrl" alt="" class="mb-2 max-h-48 w-full rounded-box bg-base-200 object-contain">
+                    <div class="flex gap-2">
+                      <button type="button" class="btn btn-neutral" @click="$refs.photoInput.click()" x-text="draft.photoUrl ? 'Retake' : 'Take photo'"></button>
+                      <button type="button" x-show="draft.photoUrl" class="btn btn-ghost text-error" @click="removeImage('photo')">Remove</button>
+                    </div>
+                    <input type="file" accept="image/*" capture="environment" x-ref="photoInput" class="hidden" @change="photoChosen($event)">
+                  </div>
+                  <div x-show="editError" role="alert" class="alert alert-error py-2"><span x-text="editError"></span></div>
+                  <div class="grid grid-cols-2 gap-2 pt-2">
+                    <button type="button" class="btn btn-ghost h-12" @click="$refs.editDialog.close()">Cancel</button>
+                    <button class="btn btn-primary h-12" :disabled="editSaving">
+                      <span x-show="editSaving" class="loading loading-spinner"></span>
+                      Save
+                    </button>
+                  </div>
+                </form>
+              </div>
+              <form method="dialog" class="modal-backdrop"><button>Close</button></form>
+            </dialog>
+          </div>
+        </template>
+
+        <template x-if="r.name === 'cardio'">
+          <div x-data="cardioPage(r)" class="flex h-full flex-col">
+            <header class="shrink-0 bg-base-100">
+              <div class="mx-auto flex max-w-md items-center gap-1 px-4 py-2">
+                <a href="/" class="btn btn-ghost btn-square btn-lg" aria-label="Back" @click.prevent="goBack()">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="size-6"><path d="M15 18l-6-6 6-6"/></svg>
+                </a>
+                <div class="grid size-12 shrink-0 place-items-center rounded-box bg-base-200 text-base-content/75">
+                  <svg class="size-6"><use :href="`#icon-${machine}`"/></svg>
+                </div>
+                <div class="ml-2 min-w-0 flex-1">
+                  <h1 class="text-xl font-semibold">Cardio</h1>
+                  <div class="relative">
+                    <button type="button" class="flex items-center gap-1.5 py-0.5 text-sm text-base-content/75" @click="pickDate()">
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-3.5"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>
+                      <span x-text="dayLabel(day)"></span>
+                    </button>
+                    <input type="date" x-ref="date" class="sr-only" required :max="today" :value="day" @change="setDay($event)">
+                  </div>
+                </div>
+              </div>
+            </header>
+
+            <main class="mx-auto max-w-md min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-6">
+              <form id="cardio-form" class="space-y-4" @submit.prevent="save()">
+              <div class="join w-full">
+                <template x-for="(name, key) in machines" :key="key">
+                  <input type="radio" name="machine" class="btn join-item btn-lg flex-1" :aria-label="name" :value="key" x-model="machine" @change="machineChanged()">
+                </template>
+              </div>
+
+              <a x-show="last" :href="lastHref" class="block rounded-box bg-base-200 px-4 py-3 active:bg-base-300">
+                <div class="text-xs uppercase tracking-wide text-base-content/75">
+                  Last time · <span x-text="last ? dayLabel(last.day) : ''"></span>
+                </div>
+                <div class="mt-2 flex flex-wrap gap-1.5 tabular-nums">
+                  <template x-for="part in lastParts"><span class="badge badge-lg badge-neutral" x-text="part"></span></template>
+                </div>
+                <p x-show="last?.notes" class="mt-2 text-sm italic text-base-content/75" x-text="last?.notes"></p>
+              </a>
+              <section x-show="!last" class="rounded-box bg-base-200 px-4 py-3">
+                <div class="text-xs uppercase tracking-wide text-base-content/75">Last time</div>
+                <div class="mt-2 text-lg text-base-content/75">None</div>
+              </section>
+
+              <div class="grid grid-cols-2 gap-3">
+                <template x-for="(f, i) in fields" :key="machine + f.key">
+                  <!-- A last field left alone on its row spans both columns. -->
+                  <div :class="i === fields.length - 1 && fields.length % 2 ? 'col-span-2' : ''">
+                    <div class="mb-1 text-center text-xs uppercase tracking-wide text-base-content/75" x-text="f.label"></div>
+                    <template x-if="f.step">
+                      <div class="join w-full">
+                        <button type="button" class="btn btn-neutral join-item h-16 w-14 text-2xl" @click="bump(form, f, -1)">−</button>
+                        <input type="number" :aria-label="f.label" min="0" @click="$event.target.select()" :step="f.whole ? 1 : 'any'" required :inputmode="f.whole ? 'numeric' : 'decimal'" class="input join-item h-16 w-full min-w-0 px-1 text-center text-3xl font-semibold tabular-nums user-invalid:border-error" x-model.number="form[f.key]" @input="touch()">
+                        <button type="button" class="btn btn-neutral join-item h-16 w-14 text-2xl" @click="bump(form, f, 1)">+</button>
+                      </div>
+                    </template>
+                    <template x-if="!f.step">
+                      <input type="number" :aria-label="f.label" min="0" @click="$event.target.select()" :step="f.whole ? 1 : 'any'" required :inputmode="f.whole ? 'numeric' : 'decimal'" class="input h-16 w-full text-center text-3xl font-semibold tabular-nums user-invalid:border-error" x-model.number="form[f.key]" @input="touch()" placeholder="—">
+                    </template>
+                  </div>
+                </template>
+              </div>
+
+              <details x-init="$el.open = notes !== ''">
+                <summary class="btn btn-ghost btn-sm text-base-content/75">+ Note</summary>
+                <textarea x-model="notes" class="textarea mt-2 w-full text-base" rows="3"></textarea>
+              </details>
+
+              <div x-show="record" class="pt-2">
+                <button type="button" class="btn btn-block" :class="armed === 'delete' ? 'btn-error' : 'btn-ghost text-error'" @click="remove()" x-text="armed === 'delete' ? 'Tap again to delete' : 'Delete entry'"></button>
+              </div>
+              </form>
+            </main>
+
+            <div x-show="hasChanges" class="shrink-0 border-t border-base-300 bg-base-200 py-3">
+              <div class="mx-auto max-w-md space-y-3 px-4">
+                <div x-show="error" role="alert" class="alert alert-error py-2"><span x-text="error"></span></div>
+                <button type="submit" form="cardio-form" class="btn btn-primary btn-block h-16 text-lg" :disabled="saving">
+                  <span x-show="saving" class="loading loading-spinner"></span>
+                  Save
+                </button>
+              </div>
+            </div>
+          </div>
+        </template>
+
+        <template x-if="r.name === 'weighIn'">
+          <div x-data="weighInPage(r)" class="flex h-full flex-col">
+            <header class="shrink-0 bg-base-100">
+              <div class="mx-auto flex max-w-md items-center gap-1 px-4 py-2">
+                <a href="/" class="btn btn-ghost btn-square btn-lg" aria-label="Back" @click.prevent="goBack()">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="size-6"><path d="M15 18l-6-6 6-6"/></svg>
+                </a>
+                <div class="grid size-12 shrink-0 place-items-center rounded-box bg-base-200 text-base-content/75">
+                  <svg class="size-6"><use href="#icon-weigh-in"/></svg>
+                </div>
+                <div class="ml-2 min-w-0 flex-1">
+                  <h1 class="text-xl font-semibold">Weigh-in</h1>
+                  <div class="relative">
+                    <button type="button" class="flex items-center gap-1.5 py-0.5 text-sm text-base-content/75" @click="pickDate()">
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-3.5"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>
+                      <span x-text="dayLabel(day)"></span>
+                    </button>
+                    <input type="date" x-ref="date" class="sr-only" required :max="today" :value="day" @change="setDay($event)">
+                  </div>
+                </div>
+              </div>
+            </header>
+
+            <main class="mx-auto max-w-md min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-6">
+              <form id="weigh-in-form" class="space-y-4" @submit.prevent="save()">
+              <a x-show="last" :href="lastHref" class="block rounded-box bg-base-200 px-4 py-3 active:bg-base-300">
+                <div class="text-xs uppercase tracking-wide text-base-content/75">
+                  Last time · <span x-text="last ? dayLabel(last.day) : ''"></span>
+                </div>
+                <div class="mt-2 flex flex-wrap gap-1.5 tabular-nums">
+                  <template x-for="part in lastParts"><span class="badge badge-lg badge-neutral" x-text="part"></span></template>
+                </div>
+                <p x-show="last?.notes" class="mt-2 text-sm italic text-base-content/75" x-text="last?.notes"></p>
+              </a>
+              <section x-show="!last" class="rounded-box bg-base-200 px-4 py-3">
+                <div class="text-xs uppercase tracking-wide text-base-content/75">Last time</div>
+                <div class="mt-2 text-lg text-base-content/75">None</div>
+              </section>
+
+              <div>
+                <div class="mb-1 text-center text-xs uppercase tracking-wide text-base-content/75">lb</div>
+                <div class="join w-full">
+                  <button type="button" class="btn btn-neutral join-item h-20 w-20 text-3xl" @click="bump(form, field, -1)">−</button>
+                  <input type="number" aria-label="Weight" min="0" @click="$event.target.select()" step="any" required inputmode="decimal" class="input join-item h-20 w-full min-w-0 text-center text-4xl font-semibold tabular-nums user-invalid:border-error" x-model.number="form.weight" @input="touch()">
+                  <button type="button" class="btn btn-neutral join-item h-20 w-20 text-3xl" @click="bump(form, field, 1)">+</button>
+                </div>
+              </div>
+
+              <details x-init="$el.open = notes !== ''">
+                <summary class="btn btn-ghost btn-sm text-base-content/75">+ Note</summary>
+                <textarea x-model="notes" class="textarea mt-2 w-full text-base" rows="3"></textarea>
+              </details>
+
+              <div x-show="record" class="pt-2">
+                <button type="button" class="btn btn-block" :class="armed === 'delete' ? 'btn-error' : 'btn-ghost text-error'" @click="remove()" x-text="armed === 'delete' ? 'Tap again to delete' : 'Delete entry'"></button>
+              </div>
+              </form>
+            </main>
+
+            <div x-show="hasChanges" class="shrink-0 border-t border-base-300 bg-base-200 py-3">
+              <div class="mx-auto max-w-md space-y-3 px-4">
+                <div x-show="error" role="alert" class="alert alert-error py-2"><span x-text="error"></span></div>
+                <button type="submit" form="weigh-in-form" class="btn btn-primary btn-block h-16 text-lg" :disabled="saving">
+                  <span x-show="saving" class="loading loading-spinner"></span>
+                  Save
+                </button>
+              </div>
+            </div>
+          </div>
+        </template>
+      </div>
+    </template>
+  </div>
+</body>
+</html>

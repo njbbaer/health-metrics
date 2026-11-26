@@ -1,0 +1,13 @@
+[project]
+name = "hm-mock-tests"
+version = "0"
+requires-python = ">=3.14"
+dependencies = ["pytest", "pytest-playwright", "pytest-xdist", "pillow"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+addopts = "-n auto --browser-channel chrome -q"
+pythonpath = ["."]
+filterwarnings = ["ignore::pytest.PytestRemovedIn10Warning"]

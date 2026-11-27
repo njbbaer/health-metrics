@@ -1,0 +1,84 @@
+import { expect, test } from "./fixtures.ts";
+import { arrive, go, setDate, todaySection } from "./helpers.ts";
+
+test("repeat last entry with an extra set", async ({ page }) => {
+  await go(page, "/entries/new?exercise=1");
+  await page.getByRole("button", { name: "+", exact: true }).first().click();
+  await page.getByRole("button", { name: "+ Add set" }).click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await arrive(page, "/");
+  const today = todaySection(page);
+  await expect(today).toContainText("Lat Pulldown");
+  await expect(today.getByText("155×10", { exact: true })).toHaveCount(1);
+  await expect(today.getByText("130×8", { exact: true })).toHaveCount(2);
+});
+
+test("create an exercise and log it", async ({ page }) => {
+  await go(page, "/exercises");
+  await page.getByPlaceholder("Search or create").fill("Hip Thrust");
+  await page.getByRole("button", { name: "Create" }).click();
+  await page.getByRole("button", { name: "Weight and reps" }).click();
+  await arrive(page, /^\/entries\/new\?exercise=\d+$/);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator("main input:user-invalid")).toHaveCount(2);
+  expect(page.url()).toContain("/entries/new");
+  await page.getByLabel("Set 1 lb", { exact: true }).fill("185");
+  await page.getByLabel("Set 1 reps", { exact: true }).fill("8");
+  await page.getByRole("button", { name: "Save" }).click();
+  await arrive(page, "/");
+  await expect(todaySection(page)).toContainText("185×8");
+});
+
+test("log cardio and a weigh-in", async ({ page }) => {
+  await go(page, "/cardio/new");
+  await page.getByLabel("steps", { exact: true }).fill("1900");
+  await page.getByRole("button", { name: "Save" }).click();
+  await arrive(page, "/");
+  await go(page, "/weigh-ins/new");
+  await page.getByRole("button", { name: "−" }).click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await arrive(page, "/");
+  const today = todaySection(page);
+  await expect(today).toContainText("1,900 steps");
+  await expect(today).toContainText("181.8 lb");
+});
+
+test("delete an entry", async ({ page }) => {
+  await go(page, "/");
+  const day = page.locator("main section").nth(1);
+  await day.getByText("Lat Pulldown").click();
+  await arrive(page, /^\/entries\/\d+$/);
+  await page.getByRole("button", { name: "Delete entry" }).click();
+  await page.getByRole("button", { name: "Tap again to delete" }).click();
+  await arrive(page, "/");
+  await expect(page.locator("main section").nth(1)).not.toContainText("Lat Pulldown");
+});
+
+test("save shows only when an existing entry changes", async ({ page }) => {
+  const save = page.getByRole("button", { name: "Save" });
+  await go(page, "/entries/10");
+  await expect(page.getByLabel("Set 1 lb", { exact: true })).toHaveValue("150");
+  await expect(save).toBeHidden();
+  await page.getByRole("button", { name: "+", exact: true }).first().click();
+  await expect(save).toBeVisible();
+  await page.getByRole("button", { name: "−", exact: true }).first().click();
+  await expect(save).toBeHidden();
+
+  await go(page, "/cardio/3");
+  await expect(save).toBeHidden();
+  await page.getByText("+ Note").click();
+  await page.locator("main textarea").fill("Felt easy");
+  await expect(save).toBeVisible();
+
+  await go(page, "/weigh-ins/4");
+  await expect(save).toBeHidden();
+  await setDate(page, 3);
+  await expect(save).toBeVisible();
+});
+
+test("save always shows on a new form", async ({ page }) => {
+  for (const path of ["/entries/new?exercise=1", "/cardio/new", "/weigh-ins/new"]) {
+    await go(page, path);
+    await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
+  }
+});

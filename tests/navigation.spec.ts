@@ -1,0 +1,145 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
+import { arrive, go, ready } from "./helpers.ts";
+
+/** Whether the visible screen's scrolling area is scrolled to `top`. */
+function scrolledTo(top: number) {
+  const main = [...document.querySelectorAll("main")].find((m) => m.offsetParent);
+  return Math.round(main?.scrollTop ?? -1) === top;
+}
+
+async function openLatPulldownFromFeed(page: Page) {
+  await go(page, "/");
+  await page.getByRole("link", { name: "Exercise" }).click();
+  await arrive(page, "/exercises");
+  await page.getByRole("link", { name: "Lat Pulldown" }).click();
+  await arrive(page, "/entries/new?exercise=1");
+}
+
+test("back arrow returns to the previous page", async ({ page }) => {
+  await openLatPulldownFromFeed(page);
+  await page.getByRole("link", { name: "Back" }).click();
+  await arrive(page, "/exercises");
+});
+
+test("back after save leaves the app", async ({ page }) => {
+  await openLatPulldownFromFeed(page);
+  await page.getByRole("button", { name: "Save" }).click();
+  await arrive(page, "/");
+  await page.goBack();
+  await page.waitForURL("about:blank");
+});
+
+test("history does not pile up", async ({ page }) => {
+  await openLatPulldownFromFeed(page);
+  await page.getByRole("button", { name: "Save" }).click();
+  await arrive(page, "/");
+  await page.getByRole("link", { name: "Cardio" }).click();
+  await arrive(page, "/cardio/new");
+  await page.getByLabel("steps", { exact: true }).fill("1900");
+  await page.getByRole("button", { name: "Save" }).click();
+  await arrive(page, "/");
+  const pages = await page.evaluate<string[]>(
+    `navigation.entries()
+      .slice(0, navigation.currentEntry.index + 1)
+      .map((e) => new URL(e.url).pathname)`,
+  );
+  expect(pages.filter((path) => path === "/")).toHaveLength(1);
+});
+
+test("scroll position is restored", async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 700 });
+  await go(page, "/");
+  await page.evaluate(() => {
+    const main = [...document.querySelectorAll("main")].find((m) => m.offsetParent);
+    if (main) main.scrollTop = 700;
+  });
+  await page.waitForFunction(scrolledTo, 700);
+
+  await page.locator("main:visible a").nth(8).click();
+  await page.waitForURL((url) => url.pathname !== "/");
+  await page.goBack();
+  await ready(page);
+  await page.waitForFunction(scrolledTo, 700);
+
+  await page.getByRole("link", { name: "Exercise" }).click();
+  await arrive(page, "/exercises");
+  await page.waitForFunction(scrolledTo, 0);
+
+  await page.locator("main:visible a").nth(1).click();
+  await arrive(page, /^\/entries\/new\?exercise=\d+$/);
+  await page.getByRole("button", { name: "Save" }).click();
+  await arrive(page, "/");
+  await page.waitForFunction(scrolledTo, 700);
+});
+
+test("Last time box opens that entry", async ({ page }) => {
+  await go(page, "/entries/new?exercise=1");
+  const last = page.getByRole("link", { name: /^Last time/ });
+  const href = await last.getAttribute("href");
+  expect(href).toMatch(/^\/entries\/\d+$/);
+  await last.click();
+  await arrive(page, href ?? "");
+  await page.getByRole("link", { name: "Back" }).click();
+  await arrive(page, "/entries/new?exercise=1");
+});
+
+test("unsaved edits survive a detour", async ({ page }) => {
+  await go(page, "/entries/new?exercise=1");
+  const weight = page.getByLabel("Set 1 lb", { exact: true });
+  await page.getByRole("button", { name: "+", exact: true }).first().click();
+  await page.getByRole("button", { name: "+ Add set" }).click();
+  await expect(weight).toHaveValue("155");
+  await page.getByRole("link", { name: /^Last time/ }).click();
+  await arrive(page, /^\/entries\/\d+$/);
+  await page.getByRole("link", { name: "Back" }).click();
+  await arrive(page, "/entries/new?exercise=1");
+  await expect(weight).toHaveValue("155");
+  await expect(page.getByRole("button", { name: "Remove set" })).toHaveCount(5);
+});
+
+test("unsaved edits survive a reload", async ({ page }) => {
+  await go(page, "/cardio/new");
+  await page.getByLabel("steps", { exact: true }).fill("1900");
+  await page.reload();
+  await ready(page);
+  await expect(page.getByLabel("steps", { exact: true })).toHaveValue("1900");
+});
+
+test("a saved form starts fresh when revisited", async ({ page }) => {
+  await go(page, "/");
+  await page.getByRole("link", { name: "Weigh-in", exact: true }).click();
+  await arrive(page, "/weigh-ins/new");
+  await page.getByText("+ Note").click();
+  await page.locator("main textarea").fill("After coffee");
+  await page.getByRole("button", { name: "Save" }).click();
+  await arrive(page, "/");
+  await page.goForward();
+  await arrive(page, "/weigh-ins/new");
+  await expect(page.locator("main textarea")).toHaveValue("");
+});
+
+test("a deleted entry shows the feed", async ({ page }) => {
+  await go(page, "/");
+  await page.locator("main section").nth(1).getByText("Lat Pulldown").click();
+  await arrive(page, "/entries/10");
+  await page.getByRole("button", { name: "Delete entry" }).click();
+  await page.getByRole("button", { name: "Tap again to delete" }).click();
+  await arrive(page, "/");
+  await page.goForward();
+  await arrive(page, "/");
+  await expect(page.getByRole("link", { name: "Exercise" })).toBeVisible();
+});
+
+test("unknown IDs show the feed", async ({ page }) => {
+  for (const path of [
+    "/entries/999",
+    "/entries/new?exercise=999",
+    "/cardio/999",
+    "/weigh-ins/999",
+  ]) {
+    await go(page, path);
+    await arrive(page, "/");
+    await expect(page.getByRole("link", { name: "Exercise" })).toBeVisible();
+  }
+});

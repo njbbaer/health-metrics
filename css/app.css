@@ -1,0 +1,23 @@
+@import "tailwindcss" source(none);
+@source "../templates";
+@source "../static";
+@plugin "daisyui" {
+  themes: dark --default;
+  logs: false;
+}
+
+/* Hides Alpine's components until it has rendered them. */
+[x-cloak] {
+  display: none !important;
+}
+
+/* Number fields have their own −/+ buttons, so the browser's spinners are hidden. */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  appearance: textfield;
+}

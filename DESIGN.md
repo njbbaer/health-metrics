@@ -176,17 +176,17 @@ CREATE TABLE day_notes (
 
 ## Stack
 
-- **Language and framework:** Python 3.14 with uv and Flask, serving the JSON API and the app page, a Jinja template. Gunicorn runs it in the container.
-- **Frontend:** Tailwind CSS with daisyUI, using daisyUI's `dark` theme. Alpine.js renders the screens, and a small router on the Navigation API switches between them. Everything is served from `static/`, with no CDN and no JavaScript build step.
-- **Caching:** files in `static/` are served with a long cache lifetime and a content hash in their URL, which the app page's template adds. The app page itself is checked for changes on every load, so a deploy shows up the next time the app opens.
-- **CSS build:** the Tailwind standalone CLI, installed as the `pytailwindcss` dev dependency, builds the stylesheet from the app page and scripts. daisyUI is the `daisyui.mjs` plugin file kept in the repo. `make css` builds once and `make dev` rebuilds on change alongside Flask. The Docker build runs the same command. Tailwind finds classes by scanning the app page and scripts, so class names are always written out in full.
-- **Database:** SQLite through Python's built-in `sqlite3` module, with no ORM. It uses WAL mode and foreign key checks. Schema changes are numbered `.sql` files, applied at startup and tracked with `PRAGMA user_version`.
+- **Language and framework:** Node 24 with Hono, serving the JSON API and the app page. The server and tests are TypeScript, which Node runs directly. The frontend is plain JavaScript.
+- **Frontend:** Tailwind CSS with daisyUI, using daisyUI's `dark` theme. Alpine.js renders the screens, and a small router on the Navigation API switches between them. Alpine comes from npm. Everything is served under `/static/`, with no CDN and no JavaScript build step.
+- **Caching:** files in `static/` are served with a long cache lifetime and a content hash in their URL, which the server adds to the app page. The app page itself is checked for changes on every load, so a deploy shows up the next time the app opens.
+- **CSS build:** Tailwind's CLI and daisyUI are npm dev dependencies. `npm run css` builds the stylesheet once, and `npm run dev` rebuilds it on change alongside the server. The Docker build runs the same command. Tailwind finds classes by scanning the app page and scripts, so class names are always written out in full.
+- **Database:** SQLite through Node's built-in `node:sqlite` module, with no ORM. It uses WAL mode and foreign key checks. Schema changes are numbered `.sql` files, applied at startup and tracked with `PRAGMA user_version`.
 - **Keyboard:** the viewport sets `interactive-widget=resizes-content`, so the Android keyboard shrinks the page instead of covering it, keeping the field being typed into and the bottom bar visible.
 - **Brightness:** text and icons use two levels: full brightness for main content, and 75% for everything secondary (dates, labels, notes, icons, set numbers, empty states, and quiet buttons like + Note and the trash buttons).
 - **Layout:** each screen is a full-height column: the header, a scrolling middle, and the bottom bar. The page itself never scrolls, so Chrome's toolbars stay put and the bottom bar doesn't move. The page doesn't opt into edge-to-edge (`viewport-fit=cover`).
 - **Home-screen install:** a web app manifest with `display: standalone`, linked with `crossorigin="use-credentials"`. Without that attribute, Cloudflare Access blocks the manifest and Android only adds a plain bookmark.
-- **Tooling:** ruff, mypy, pytest, pre-commit, and a Makefile, set up as in simulacra.
-- **Tests:** pytest covers the database code, and Flask's test client covers the API. Playwright, run by pytest, covers the screens: pre-fill, Last time, validation, saving, and navigation. Each browser test starts in a fresh browser context, and the tests run in parallel.
+- **Tooling:** npm scripts, and TypeScript's checker for types.
+- **Tests:** Playwright's test runner covers the screens: pre-fill, Last time, validation, saving, and navigation. Each browser test starts in a fresh browser context, and the tests run in parallel, each worker with its own copy of the server.
 
 ## Hosting and deployment
 

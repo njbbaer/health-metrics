@@ -114,10 +114,11 @@ The schema is in `migrations/`. Every table is `STRICT`, so SQLite rejects value
 ## Stack
 
 - **Language and framework:** Node 24 with Hono, serving the JSON API and the app page. The server and tests are TypeScript, which Node runs directly. The frontend is plain JavaScript.
+- **Validation:** Zod schemas in `schemas.ts` check every request body, including that each set has the values its exercise's kind records, before anything reaches the database.
 - **Frontend:** Tailwind CSS with daisyUI, using daisyUI's `dark` theme. Alpine.js renders the screens, and a small router on the Navigation API switches between them. Alpine comes from npm. Everything is served under `/static/`, with no CDN and no JavaScript build step.
 - **Caching:** files in `static/` are served with a long cache lifetime and a content hash in their URL, which the server adds to the app page. The app page itself is checked for changes on every load, so a deploy shows up the next time the app opens.
 - **CSS build:** Tailwind's CLI and daisyUI are npm dev dependencies. `npm run css` builds the stylesheet once, and `npm run dev` rebuilds it on change alongside the server. The Docker build runs the same command. Tailwind finds classes by scanning the app page and scripts, so class names are always written out in full.
-- **Database:** SQLite through Node's built-in `node:sqlite` module, with no ORM. It uses WAL mode and foreign key checks. Schema changes are numbered `.sql` files, applied at startup and tracked with `PRAGMA user_version`.
+- **Database:** SQLite through Node's built-in `node:sqlite` module, with no ORM. It uses WAL mode and foreign key checks. Schema changes are numbered `.sql` files, applied at startup and tracked with `PRAGMA user_version`. The server opens the file at `DB_PATH`, which the image sets to `/data/health.db`.
 - **Keyboard:** the viewport sets `interactive-widget=resizes-content`, so the Android keyboard shrinks the page instead of covering it, keeping the field being typed into and the bottom bar visible.
 - **Brightness:** text and icons use two levels: full brightness for main content, and 75% for everything secondary (dates, labels, notes, icons, set numbers, empty states, and quiet buttons like + Note and the trash buttons).
 - **Layout:** each screen is a full-height column: the header, a scrolling middle, and the bottom bar. The page itself never scrolls, so Chrome's toolbars stay put and the bottom bar doesn't move. The page doesn't opt into edge-to-edge (`viewport-fit=cover`).

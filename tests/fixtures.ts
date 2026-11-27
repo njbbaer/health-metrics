@@ -2,7 +2,8 @@ import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { serve } from "@hono/node-server";
 import { test as base, expect } from "@playwright/test";
-import { app } from "../app.ts";
+import { createApp } from "../app.ts";
+import { openDb } from "../db.ts";
 
 export { expect };
 
@@ -11,6 +12,7 @@ export const test = base.extend<object, { serverURL: string }>({
   serverURL: [
     // biome-ignore lint/correctness/noEmptyPattern: Playwright requires a destructuring pattern.
     async ({}, use) => {
+      const app = createApp(openDb(":memory:"));
       const server = serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" });
       await once(server, "listening");
       const { port } = server.address() as AddressInfo;

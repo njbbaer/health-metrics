@@ -1,0 +1,110 @@
+import type { DatabaseSync } from "node:sqlite";
+import { type Context, Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
+import { ZodError, z } from "zod";
+import {
+  createCardio,
+  createEntry,
+  createExercise,
+  createWeighIn,
+  DuplicateNameError,
+  deleteCardio,
+  deleteEntry,
+  deleteWeighIn,
+  getExercise,
+  loadData,
+  setDayNote,
+  updateCardio,
+  updateEntry,
+  updateExercise,
+  updateWeighIn,
+} from "./db.ts";
+import {
+  cardioInput,
+  day,
+  dayNoteInput,
+  entryInput,
+  exerciseInput,
+  exerciseUpdate,
+  weighInInput,
+} from "./schemas.ts";
+
+export function api(db: DatabaseSync) {
+  const api = new Hono();
+
+  api.get("/data", (c) => c.json(loadData(db)));
+
+  api.post("/exercises", async (c) => {
+    return c.json(createExercise(db, exerciseInput.parse(await c.req.json())), 201);
+  });
+  api.put("/exercises/:id{[0-9]+}", async (c) => {
+    return c.json(found(updateExercise(db, id(c), exerciseUpdate.parse(await c.req.json()))));
+  });
+
+  // An entry's sets are checked against its exercise's kind.
+  async function entryBody(c: Context) {
+    const body = await c.req.json();
+    const exercise = getExercise(db, Number(body?.exerciseId));
+    if (!exercise) throw new HTTPException(400, { message: "No such exercise" });
+    return entryInput(exercise.kind).parse(body);
+  }
+  api.post("/entries", async (c) => c.json(createEntry(db, await entryBody(c)), 201));
+  api.put("/entries/:id{[0-9]+}", async (c) => {
+    return c.json(found(updateEntry(db, id(c), await entryBody(c))));
+  });
+  api.delete("/entries/:id{[0-9]+}", (c) => deleted(c, deleteEntry(db, id(c))));
+
+  api.post("/cardio", async (c) => {
+    return c.json(createCardio(db, cardioInput.parse(await c.req.json())), 201);
+  });
+  api.put("/cardio/:id{[0-9]+}", async (c) => {
+    return c.json(found(updateCardio(db, id(c), cardioInput.parse(await c.req.json()))));
+  });
+  api.delete("/cardio/:id{[0-9]+}", (c) => deleted(c, deleteCardio(db, id(c))));
+
+  api.post("/weigh-ins", async (c) => {
+    return c.json(createWeighIn(db, weighInInput.parse(await c.req.json())), 201);
+  });
+  api.put("/weigh-ins/:id{[0-9]+}", async (c) => {
+    return c.json(found(updateWeighIn(db, id(c), weighInInput.parse(await c.req.json()))));
+  });
+  api.delete("/weigh-ins/:id{[0-9]+}", (c) => deleted(c, deleteWeighIn(db, id(c))));
+
+  api.put("/days/:day/note", async (c) => {
+    const date = day.parse(c.req.param("day"));
+    const { notes } = dayNoteInput.parse(await c.req.json());
+    setDayNote(db, date, notes);
+    return c.json({ day: date, notes });
+  });
+
+  api.all("*", () => {
+    throw new HTTPException(404, { message: "Not found" });
+  });
+
+  api.onError((error, c) => {
+    if (error instanceof HTTPException) return c.json({ error: error.message }, error.status);
+    if (error instanceof ZodError) return c.json({ error: z.prettifyError(error) }, 400);
+    if (error instanceof SyntaxError) return c.json({ error: "Invalid JSON" }, 400);
+    if (error instanceof DuplicateNameError) {
+      return c.json({ error: "An exercise with that name already exists." }, 409);
+    }
+    console.error(error);
+    return c.json({ error: "Something went wrong" }, 500);
+  });
+
+  return api;
+}
+
+function id(c: Context) {
+  return Number(c.req.param("id"));
+}
+
+function found<T>(record: T | undefined): T {
+  if (record === undefined) throw new HTTPException(404, { message: "Not found" });
+  return record;
+}
+
+function deleted(c: Context, existed: boolean) {
+  if (!existed) throw new HTTPException(404, { message: "Not found" });
+  return c.body(null, 204);
+}

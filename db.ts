@@ -1,32 +1,20 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
+import type {
+  Cardio,
+  CardioInput,
+  Entry,
+  EntryInput,
+  EntrySet,
+  Exercise,
+  ExerciseInput,
+  WeighIn,
+  WeighInInput,
+} from "./schemas.ts";
 
 const MIGRATIONS = new URL("migrations/", import.meta.url);
 const SQLITE_CONSTRAINT_UNIQUE = 2067;
 
-export type Kind = "weighted" | "bodyweight" | "timed";
-export type Exercise = { id: number; name: string; kind: Kind; notes: string };
-export type EntrySet = { weight: number | null; reps: number | null; duration: number | null };
-export type Entry = {
-  id: number;
-  exerciseId: number;
-  day: string;
-  notes: string;
-  sets: EntrySet[];
-};
-export type Cardio = {
-  id: number;
-  machine: "treadmill" | "stairstepper";
-  day: string;
-  duration: number;
-  level: number | null;
-  steps: number | null;
-  distance: number | null;
-  speed: number | null;
-  incline: number | null;
-  notes: string;
-};
-export type WeighIn = { id: number; day: string; weight: number; notes: string };
 export type Data = {
   exercises: Exercise[];
   entries: Entry[];
@@ -110,11 +98,11 @@ function withoutEntryId(sets: (EntrySet & { entryId: number })[] = []): EntrySet
   return sets.map(({ weight, reps, duration }) => ({ weight, reps, duration }));
 }
 
-function getExercise(db: DatabaseSync, id: number) {
+export function getExercise(db: DatabaseSync, id: number) {
   return db.prepare(`${EXERCISE} WHERE id = ?`).get(id) as Exercise | undefined;
 }
 
-export function createExercise(db: DatabaseSync, exercise: Omit<Exercise, "id">) {
+export function createExercise(db: DatabaseSync, exercise: ExerciseInput) {
   const { lastInsertRowid } = catchDuplicateName(() =>
     db
       .prepare("INSERT INTO exercises (name, kind, notes) VALUES (?, ?, ?)")
@@ -157,7 +145,7 @@ function getEntry(db: DatabaseSync, id: number): Entry | undefined {
   return { ...entry, sets: withoutEntryId(sets) };
 }
 
-export function createEntry(db: DatabaseSync, entry: Omit<Entry, "id">) {
+export function createEntry(db: DatabaseSync, entry: EntryInput) {
   return transaction(db, () => {
     const { lastInsertRowid } = db
       .prepare("INSERT INTO entries (exercise_id, day, notes) VALUES (?, ?, ?)")
@@ -169,7 +157,7 @@ export function createEntry(db: DatabaseSync, entry: Omit<Entry, "id">) {
 }
 
 /** Replaces an entry, including all of its sets. */
-export function updateEntry(db: DatabaseSync, id: number, entry: Omit<Entry, "id">) {
+export function updateEntry(db: DatabaseSync, id: number, entry: EntryInput) {
   return transaction(db, () => {
     const { changes } = db
       .prepare("UPDATE entries SET exercise_id = ?, day = ?, notes = ? WHERE id = ?")
@@ -198,7 +186,7 @@ function getCardio(db: DatabaseSync, id: number) {
   return db.prepare(`${CARDIO} WHERE id = ?`).get(id) as Cardio | undefined;
 }
 
-function cardioValues(cardio: Omit<Cardio, "id">) {
+function cardioValues(cardio: CardioInput) {
   return [
     cardio.machine,
     cardio.day,
@@ -212,7 +200,7 @@ function cardioValues(cardio: Omit<Cardio, "id">) {
   ];
 }
 
-export function createCardio(db: DatabaseSync, cardio: Omit<Cardio, "id">) {
+export function createCardio(db: DatabaseSync, cardio: CardioInput) {
   const { lastInsertRowid } = db
     .prepare(
       `INSERT INTO cardio (machine, day, duration_s, level, steps, distance_mi, speed_mph,
@@ -222,7 +210,7 @@ export function createCardio(db: DatabaseSync, cardio: Omit<Cardio, "id">) {
   return getCardio(db, Number(lastInsertRowid)) as Cardio;
 }
 
-export function updateCardio(db: DatabaseSync, id: number, cardio: Omit<Cardio, "id">) {
+export function updateCardio(db: DatabaseSync, id: number, cardio: CardioInput) {
   const { changes } = db
     .prepare(
       `UPDATE cardio SET machine = ?, day = ?, duration_s = ?, level = ?, steps = ?,
@@ -240,14 +228,14 @@ function getWeighIn(db: DatabaseSync, id: number) {
   return db.prepare(`${WEIGH_IN} WHERE id = ?`).get(id) as WeighIn | undefined;
 }
 
-export function createWeighIn(db: DatabaseSync, weighIn: Omit<WeighIn, "id">) {
+export function createWeighIn(db: DatabaseSync, weighIn: WeighInInput) {
   const { lastInsertRowid } = db
     .prepare("INSERT INTO weigh_ins (day, weight_lb, notes) VALUES (?, ?, ?)")
     .run(weighIn.day, weighIn.weight, weighIn.notes || null);
   return getWeighIn(db, Number(lastInsertRowid)) as WeighIn;
 }
 
-export function updateWeighIn(db: DatabaseSync, id: number, weighIn: Omit<WeighIn, "id">) {
+export function updateWeighIn(db: DatabaseSync, id: number, weighIn: WeighInInput) {
   const { changes } = db
     .prepare("UPDATE weigh_ins SET day = ?, weight_lb = ?, notes = ? WHERE id = ?")
     .run(weighIn.day, weighIn.weight, weighIn.notes || null, id);

@@ -22,5 +22,7 @@ export async function request(method, path, body) {
 
 // What a failed request's banner says after what couldn't be done.
 export function problem(error) {
-  return error instanceof ApiError ? error.message : "Couldn't reach the server.";
+  return error instanceof ApiError
+    ? error.message
+    : "Couldn't reach the server. Try reloading the page.";
 }

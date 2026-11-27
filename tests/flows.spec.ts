@@ -116,3 +116,16 @@ test.describe("when the server fails", () => {
     await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   });
 });
+
+test.describe("when the server can't be reached", () => {
+  test.use({ expectedErrors: [/ERR_FAILED/] });
+
+  test("a save's banner suggests reloading", async ({ page }) => {
+    await go(page, "/weigh-ins/new");
+    await page.route("**/api/weigh-ins", (route) => route.abort());
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("alert")).toHaveText(
+      "Couldn't save. Couldn't reach the server. Try reloading the page.",
+    );
+  });
+});

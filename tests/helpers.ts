@@ -71,3 +71,24 @@ export async function image(
   );
   return { name, mimeType, buffer: Buffer.from(bytes) };
 }
+
+function daysFromToday(offset: number) {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return d;
+}
+
+/** The local date `offset` days from today, as YYYY-MM-DD. */
+export function isoDay(offset = 0) {
+  return daysFromToday(offset).toLocaleDateString("en-CA");
+}
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** The feed's heading for a day before yesterday, like "Mon, Nov 23", with the year if it differs. */
+export function dayHeading(offset: number) {
+  const d = daysFromToday(offset);
+  const label = `${WEEKDAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`;
+  return d.getFullYear() === new Date().getFullYear() ? label : `${label}, ${d.getFullYear()}`;
+}

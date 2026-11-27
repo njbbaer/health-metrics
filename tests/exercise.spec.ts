@@ -145,10 +145,10 @@ test("icon is shrunk and shown in the picker", async ({ page }) => {
   await expect(dialog.getByRole("button", { name: "Replace" })).toBeVisible();
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(page.locator("header img")).toBeVisible();
-  const size = await page.evaluate(`(async () => {
-    const b = await createImageBitmap(await getImage(2, "icon"));
-    return [b.width, b.height];
-  })()`);
+  const size = await page.locator("header img").evaluate(async (img: HTMLImageElement) => {
+    await img.decode();
+    return [img.naturalWidth, img.naturalHeight];
+  });
   expect(size).toEqual([256, 256]);
   await go(page, "/exercises");
   await expect(
@@ -173,8 +173,8 @@ test("photo add and remove", async ({ page }) => {
 });
 
 test("the edit dialog doesn't focus a text field", async ({ page }) => {
-  await openEdit(page, 1);
-  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("DIALOG");
+  const dialog = await openEdit(page, 1);
+  await expect(dialog).toBeFocused();
 });
 
 test("header taps", async ({ page }) => {

@@ -1,5 +1,38 @@
 // Alpine components for the app's screens.
 
+import {
+  agoLabel,
+  cardioParts,
+  dayLabel,
+  daysAgo,
+  isBefore,
+  isoDay,
+  lastBefore,
+  loadDb,
+  MACHINES,
+  newest,
+  nextId,
+  num,
+  pick,
+  resetDb,
+  sameData,
+  saveDb,
+  setParts,
+  weighInParts,
+} from "./data.js";
+import { deleteImage, getImage, putImage, resetImages } from "./images.js";
+import {
+  FEED,
+  goBack,
+  keepForm,
+  keptForm,
+  matchRoute,
+  registerForm,
+  restoreScroll,
+  returnToFeed,
+  saveScroll,
+} from "./router.js";
+
 // Stands in for a save's round trip to the server.
 const SAVE_DELAY_MS = 150;
 
@@ -19,8 +52,6 @@ async function shrinkImage(blob, size) {
   bitmap.close();
   return canvas.convertToBlob({ type: "image/webp", quality: 0.9 });
 }
-
-document.addEventListener("alpine:init", () => Alpine.store("icons", {}));
 
 // Icon URLs by exercise ID, loaded once when the app opens.
 async function loadIcons() {
@@ -539,3 +570,65 @@ function weighInPage(route) {
     },
   );
 }
+
+// The root component: which screen is showing, switched in place by the router.
+function app() {
+  return {
+    route: matchRoute(location.href) ?? FEED,
+    // The page's markup calls these directly, and every screen inherits them.
+    dayLabel,
+    goBack,
+
+    init() {
+      loadIcons();
+      window.addEventListener("pagehide", () => keepForm(this.route.name));
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") keepForm(this.route.name);
+      });
+      navigation.addEventListener("navigate", (event) => {
+        // Reloads stay real reloads, so they re-read the data.
+        if (
+          !event.canIntercept ||
+          event.hashChange ||
+          event.downloadRequest ||
+          event.navigationType === "reload"
+        )
+          return;
+        const route = matchRoute(event.destination.url);
+        if (!route) return;
+        saveScroll();
+        keepForm(this.route.name);
+        event.intercept({
+          scroll: "manual",
+          handler: async () => {
+            // A deleted or unknown record shows the feed instead.
+            if (isMissing(route)) {
+              this.route = FEED;
+              returnToFeed();
+              return;
+            }
+            this.route = route;
+            // x-show reveals the feed on the next animation frame, so restore after it.
+            await this.$nextTick();
+            await new Promise(requestAnimationFrame);
+            if (event.navigationType === "traverse") restoreScroll();
+          },
+        });
+      });
+      if (isMissing(this.route)) {
+        this.route = FEED;
+        returnToFeed();
+      }
+    },
+  };
+}
+
+document.addEventListener("alpine:init", () => {
+  Alpine.store("icons", {});
+  Alpine.data("app", app);
+  Alpine.data("feedPage", feedPage);
+  Alpine.data("pickerPage", pickerPage);
+  Alpine.data("exercisePage", exercisePage);
+  Alpine.data("cardioPage", cardioPage);
+  Alpine.data("weighInPage", weighInPage);
+});

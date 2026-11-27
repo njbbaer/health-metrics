@@ -31,18 +31,5 @@
     "linter": {
       "enabled": false
     }
-  },
-  "overrides": [
-    {
-      // The frontend scripts share their top-level functions with each other and the page.
-      "includes": ["static/**/*.js"],
-      "linter": {
-        "rules": {
-          "correctness": {
-            "noUnusedVariables": "off"
-          }
-        }
-      }
-    }
-  ]
+  }
 }

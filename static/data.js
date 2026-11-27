@@ -2,7 +2,7 @@
 
 const STORE_KEY = "health-metrics-mock-v2";
 
-function isoDay(offset = 0) {
+export function isoDay(offset = 0) {
   const d = new Date();
   d.setDate(d.getDate() + offset);
   return d.toLocaleDateString("en-CA");
@@ -146,7 +146,7 @@ let memoryDb = null;
 
 // Read once when the app opens, like the real app's initial data request. Screens share this
 // copy and update when it changes; saves also write it to localStorage.
-function loadDb() {
+export function loadDb() {
   if (!memoryDb) {
     const raw = localStorage.getItem(STORE_KEY);
     memoryDb = Alpine.reactive(raw ? JSON.parse(raw) : seedDb());
@@ -156,30 +156,30 @@ function loadDb() {
   return memoryDb;
 }
 
-function saveDb(db) {
+export function saveDb(db) {
   localStorage.setItem(STORE_KEY, JSON.stringify(db));
 }
 
-function resetDb() {
+export function resetDb() {
   localStorage.removeItem(STORE_KEY);
 }
 
-function nextId(db) {
+export function nextId(db) {
   db.nextId += 1;
   return db.nextId;
 }
 
-function num(v) {
+export function num(v) {
   if (v === null || v === undefined || v === "" || Number.isNaN(Number(v))) return null;
   return Number(v);
 }
 
-function pick(obj, keys) {
+export function pick(obj, keys) {
   return Object.fromEntries(keys.map((k) => [k, obj[k] ?? null]));
 }
 
 // Compares plain data, ignoring key order and treating missing values as null.
-function sameData(a, b) {
+export function sameData(a, b) {
   const canon = (v) =>
     Array.isArray(v)
       ? v.map(canon)
@@ -214,13 +214,13 @@ function fmtSet(set, kind) {
   return `${fmtNum(set.weight)}×${fmtNum(set.reps)}`;
 }
 
-function setParts(sets, kind) {
+export function setParts(sets, kind) {
   return sets.map((set) => fmtSet(set, kind));
 }
 
-const MACHINES = { treadmill: "Treadmill", stairstepper: "Stairstepper" };
+export const MACHINES = { treadmill: "Treadmill", stairstepper: "Stairstepper" };
 
-function cardioParts(c) {
+export function cardioParts(c) {
   if (c.machine === "stairstepper") {
     return [fmtDuration(c.duration), `Level ${fmtNum(c.level)}`, `${fmtNum(c.steps)} steps`];
   }
@@ -232,11 +232,11 @@ function cardioParts(c) {
   ];
 }
 
-function weighInParts(w) {
+export function weighInParts(w) {
   return [`${fmtNum(w.weight)} lb`];
 }
 
-function dayLabel(day) {
+export function dayLabel(day) {
   if (day === isoDay(0)) return "Today";
   if (day === isoDay(-1)) return "Yesterday";
   const year = day.slice(0, 4) === isoDay(0).slice(0, 4) ? undefined : "numeric";
@@ -248,11 +248,11 @@ function dayLabel(day) {
   });
 }
 
-function daysAgo(day) {
+export function daysAgo(day) {
   return Math.round((new Date(`${isoDay(0)}T12:00:00`) - new Date(`${day}T12:00:00`)) / 86400000);
 }
 
-function agoLabel(day) {
+export function agoLabel(day) {
   const n = daysAgo(day);
   if (n === 0) return "Today";
   if (n === 1) return "Yesterday";
@@ -261,14 +261,14 @@ function agoLabel(day) {
 }
 
 // Records are ordered by day, then by id within a day. New records use id Infinity.
-function isBefore(a, b) {
+export function isBefore(a, b) {
   return a.day < b.day || (a.day === b.day && a.id < b.id);
 }
 
-function lastBefore(items, ref) {
+export function lastBefore(items, ref) {
   return items.filter((x) => isBefore(x, ref)).sort((x, y) => (isBefore(x, y) ? 1 : -1))[0] ?? null;
 }
 
-function newest(items) {
+export function newest(items) {
   return [...items].sort((x, y) => (isBefore(x, y) ? 1 : -1))[0] ?? null;
 }

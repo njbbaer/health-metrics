@@ -16,18 +16,18 @@ async function imageStore(mode) {
   return db.transaction("images", mode).objectStore("images");
 }
 
-async function getImage(exerciseId, kind) {
+export async function getImage(exerciseId, kind) {
   return idbRequest((await imageStore("readonly")).get(`${exerciseId}:${kind}`));
 }
 
-async function putImage(exerciseId, kind, blob) {
+export async function putImage(exerciseId, kind, blob) {
   return idbRequest((await imageStore("readwrite")).put(blob, `${exerciseId}:${kind}`));
 }
 
-async function deleteImage(exerciseId, kind) {
+export async function deleteImage(exerciseId, kind) {
   return idbRequest((await imageStore("readwrite")).delete(`${exerciseId}:${kind}`));
 }
 
-function resetImages() {
+export function resetImages() {
   return idbRequest(indexedDB.deleteDatabase(IMAGE_DB));
 }

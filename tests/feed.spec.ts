@@ -1,11 +1,10 @@
 import { expect, test } from "./fixtures.ts";
-import { db, go, ready } from "./helpers.ts";
+import { arrive, dayHeading, db, go, isoDay, ready, setDate, todaySection } from "./helpers.ts";
 
 test("weigh-in on a rest day is listed", async ({ page }) => {
   await go(page, "/");
-  const restDay = await page.evaluate<string>("dayLabel(isoDay(-7))");
   const section = page.locator("main section", {
-    has: page.getByRole("heading", { name: restDay }),
+    has: page.getByText(dayHeading(-7), { exact: true }),
   });
   await expect(section.getByText("Weigh-in")).toBeVisible();
   await expect(section.getByText("182.8 lb")).toBeVisible();
@@ -26,7 +25,7 @@ test("day note add, edit, and clear", async ({ page }) => {
   await dialog.getByRole("button", { name: "Save" }).click();
   const today = page.locator("main section").first();
   await expect(today.getByText("Sick, low energy")).toBeVisible();
-  const day = await page.evaluate<string>("isoDay(0)");
+  const day = isoDay(0);
   expect((await db(page)).dayNotes[day]).toBe("Sick, low energy");
 
   await page.reload();
@@ -50,14 +49,21 @@ test("cancel discards day note", async ({ page }) => {
   await expect(page.getByText("Never saved")).toHaveCount(0);
 });
 
-test("formatting", async ({ page }) => {
+test("numbers show thousands separators and up to two decimals", async ({ page }) => {
   await go(page, "/");
-  expect(await page.evaluate("fmtNum(26.25)")).toBe("26.25");
-  expect(await page.evaluate("fmtNum(1870)")).toBe("1,870");
-  expect(await page.evaluate("dayLabel('2020-03-02')")).toBe("Mon, Mar 2, 2020");
-  const recent = await page.evaluate<string>("isoDay(-3)");
-  const today = await page.evaluate<string>("isoDay(0)");
-  const label = await page.evaluate<string>(`dayLabel('${recent}')`);
-  const year = recent.slice(0, 4);
-  expect(label.endsWith(year)).toBe(year !== today.slice(0, 4));
+  await expect(page.locator("main section").nth(1).getByText("1,870 steps")).toBeVisible();
+  await go(page, "/weigh-ins/new");
+  await page.getByLabel("Weight").fill("182.25");
+  await page.getByRole("button", { name: "Save" }).click();
+  await arrive(page, "/");
+  await expect(todaySection(page).getByText("182.25 lb")).toBeVisible();
+});
+
+test("days outside this year show the year", async ({ page }) => {
+  await go(page, "/weigh-ins/new");
+  await setDate(page, 400);
+  await page.getByLabel("Weight").fill("180");
+  await page.getByRole("button", { name: "Save" }).click();
+  await arrive(page, "/");
+  await expect(page.getByText(dayHeading(-400), { exact: true })).toBeVisible();
 });

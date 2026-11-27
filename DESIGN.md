@@ -83,16 +83,16 @@ The app is a single page. The server answers every app URL with the same page, a
 
 The API, under `/api`:
 
-| Method | Path | Does |
-|---|---|---|
-| `GET` | `/api/data` | Everything the screens need, including each exercise's image URLs |
-| `POST` | `/api/exercises` | Creates an exercise |
-| `PUT` | `/api/exercises/ID` | Updates its name and note |
-| `GET`, `PUT`, `DELETE` | `/api/exercises/ID/images/KIND` | Serves, replaces, or removes its `photo` or `icon` |
-| `POST`, `PUT`, `DELETE` | `/api/entries[/ID]` | Creates, replaces, or deletes an entry with its sets |
-| `POST`, `PUT`, `DELETE` | `/api/cardio[/ID]` | Same for cardio sessions |
-| `POST`, `PUT`, `DELETE` | `/api/weigh-ins[/ID]` | Same for weigh-ins |
-| `PUT` | `/api/days/DAY/note` | Sets the day's note; an empty note removes it |
+| Method                  | Path                            | Does                                                              |
+| ----------------------- | ------------------------------- | ----------------------------------------------------------------- |
+| `GET`                   | `/api/data`                     | Everything the screens need, including each exercise's image URLs |
+| `POST`                  | `/api/exercises`                | Creates an exercise                                               |
+| `PUT`                   | `/api/exercises/ID`             | Updates its name and note                                         |
+| `GET`, `PUT`, `DELETE`  | `/api/exercises/ID/images/KIND` | Serves, replaces, or removes its `photo` or `icon`                |
+| `POST`, `PUT`, `DELETE` | `/api/entries[/ID]`             | Creates, replaces, or deletes an entry with its sets              |
+| `POST`, `PUT`, `DELETE` | `/api/cardio[/ID]`              | Same for cardio sessions                                          |
+| `POST`, `PUT`, `DELETE` | `/api/weigh-ins[/ID]`           | Same for weigh-ins                                                |
+| `PUT`                   | `/api/days/DAY/note`            | Sets the day's note; an empty note removes it                     |
 
 ## Data model
 
@@ -185,7 +185,7 @@ CREATE TABLE day_notes (
 - **Brightness:** text and icons use two levels: full brightness for main content, and 75% for everything secondary (dates, labels, notes, icons, set numbers, empty states, and quiet buttons like + Note and the trash buttons).
 - **Layout:** each screen is a full-height column: the header, a scrolling middle, and the bottom bar. The page itself never scrolls, so Chrome's toolbars stay put and the bottom bar doesn't move. The page doesn't opt into edge-to-edge (`viewport-fit=cover`).
 - **Home-screen install:** a web app manifest with `display: standalone`, linked with `crossorigin="use-credentials"`. Without that attribute, Cloudflare Access blocks the manifest and Android only adds a plain bookmark.
-- **Tooling:** npm scripts, and TypeScript's checker for types.
+- **Tooling:** Biome formats and lints the code, and TypeScript's checker checks types. `npm run lint` runs both, and a git hook in `.githooks/` checks them before each commit.
 - **Tests:** Playwright's test runner covers the screens: pre-fill, Last time, validation, saving, and navigation. Each browser test starts in a fresh browser context, and the tests run in parallel, each worker with its own copy of the server.
 
 ## Hosting and deployment
@@ -208,4 +208,3 @@ CREATE TABLE day_notes (
 ## Out of scope for this version
 
 Routines and templates, rest timers, plate math, supersets, effort ratings, charts, offline mode, screens for managing exercises, and multiple users.
-

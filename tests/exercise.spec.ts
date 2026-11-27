@@ -36,9 +36,7 @@ test("invalid values block save", async ({ page }) => {
     d.remove();
     return color;
   });
-  expect(await emptied.evaluate((e) => getComputedStyle(e).borderTopColor)).toBe(
-    errorColor,
-  );
+  expect(await emptied.evaluate((e) => getComputedStyle(e).borderTopColor)).toBe(errorColor);
 });
 
 test("removing a set takes two taps", async ({ page }) => {
@@ -137,9 +135,7 @@ test("cancel discards edits", async ({ page }) => {
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("heading", { name: "Lat Pulldown" })).toBeVisible();
   await page.getByRole("button", { name: "Edit exercise" }).click();
-  await expect(page.locator("dialog[open]").getByLabel("Name")).toHaveValue(
-    "Lat Pulldown",
-  );
+  await expect(page.locator("dialog[open]").getByLabel("Name")).toHaveValue("Lat Pulldown");
 });
 
 test("icon is shrunk and shown in the picker", async ({ page }) => {
@@ -205,9 +201,7 @@ test("header taps", async ({ page }) => {
 
 test("negative added weight for assist", async ({ page }) => {
   await go(page, "/entries/new?exercise=10");
-  await expect(
-    page.locator("main:visible").getByText("−50×10", { exact: true }),
-  ).toBeVisible();
+  await expect(page.locator("main:visible").getByText("−50×10", { exact: true })).toBeVisible();
   const added = page.getByLabel("Set 1 added lb", { exact: true });
   await expect(added).toHaveValue("-50");
   await page.getByRole("button", { name: "−", exact: true }).nth(1).click();

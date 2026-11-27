@@ -9,7 +9,10 @@ const ICON_SIZE = 256;
 async function shrinkImage(blob, size) {
   const bitmap = await createImageBitmap(blob);
   const scale = Math.min(1, size / Math.max(bitmap.width, bitmap.height));
-  const canvas = new OffscreenCanvas(Math.round(bitmap.width * scale), Math.round(bitmap.height * scale));
+  const canvas = new OffscreenCanvas(
+    Math.round(bitmap.width * scale),
+    Math.round(bitmap.height * scale),
+  );
   const ctx = canvas.getContext("2d");
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
@@ -52,17 +55,47 @@ function feedDays(db) {
   // Each day lists its exercises, then cardio, then the weigh-in, each in the order logged.
   for (const e of logged(db.entries)) {
     const ex = exById[e.exerciseId];
-    itemsFor(e.day).push({ key: `e${e.id}`, href: `/entries/${e.id}`, icon: Alpine.store("icons")[ex.id], glyph: "dumbbell", title: ex.name, parts: setParts(e.sets, ex.kind), note: e.notes });
+    itemsFor(e.day).push({
+      key: `e${e.id}`,
+      href: `/entries/${e.id}`,
+      icon: Alpine.store("icons")[ex.id],
+      glyph: "dumbbell",
+      title: ex.name,
+      parts: setParts(e.sets, ex.kind),
+      note: e.notes,
+    });
   }
   for (const c of logged(db.cardio)) {
-    itemsFor(c.day).push({ key: `c${c.id}`, href: `/cardio/${c.id}`, glyph: c.machine, title: MACHINES[c.machine], parts: cardioParts(c), note: c.notes });
+    itemsFor(c.day).push({
+      key: `c${c.id}`,
+      href: `/cardio/${c.id}`,
+      glyph: c.machine,
+      title: MACHINES[c.machine],
+      parts: cardioParts(c),
+      note: c.notes,
+    });
   }
   for (const w of logged(db.weighIns)) {
-    itemsFor(w.day).push({ key: `w${w.id}`, href: `/weigh-ins/${w.id}`, glyph: "weigh-in", title: "Weigh-in", parts: weighInParts(w), note: w.notes });
+    itemsFor(w.day).push({
+      key: `w${w.id}`,
+      href: `/weigh-ins/${w.id}`,
+      glyph: "weigh-in",
+      title: "Weigh-in",
+      parts: weighInParts(w),
+      note: w.notes,
+    });
   }
   Object.keys(db.dayNotes).forEach(itemsFor);
 
-  return [...byDay.keys()].sort().reverse().map((day) => ({ day, label: dayLabel(day), note: db.dayNotes[day] ?? "", items: byDay.get(day) }));
+  return [...byDay.keys()]
+    .sort()
+    .reverse()
+    .map((day) => ({
+      day,
+      label: dayLabel(day),
+      note: db.dayNotes[day] ?? "",
+      items: byDay.get(day),
+    }));
 }
 
 function feedPage() {
@@ -104,7 +137,12 @@ function pickerPage() {
   const exercises = db.exercises
     .map((ex) => {
       const last = lastDone[ex.id];
-      return { ...ex, last, label: last ? agoLabel(last.day) : "New", doneToday: last ? daysAgo(last.day) === 0 : false };
+      return {
+        ...ex,
+        last,
+        label: last ? agoLabel(last.day) : "New",
+        doneToday: last ? daysAgo(last.day) === 0 : false,
+      };
     })
     .sort((a, b) => {
       if (a.last && b.last) return isBefore(a.last, b.last) ? 1 : -1;
@@ -168,7 +206,9 @@ function formPage({ record, collection, path, keep }, screen) {
     },
     // Unsaved edits, or null once saved or deleted.
     formState() {
-      return this.done ? null : JSON.parse(JSON.stringify(pick(this, ["day", "notes", "dirty", ...keep])));
+      return this.done
+        ? null
+        : JSON.parse(JSON.stringify(pick(this, ["day", "notes", "dirty", ...keep])));
     },
     savedValues() {
       return pick(record, Object.keys(this.values()));
@@ -250,7 +290,11 @@ const SET_FIELDS = {
 
 // Sets as they're stored. Added weight of 0 means none.
 function storedSets(sets, kind) {
-  return sets.map((r) => ({ weight: kind === "weighted" ? num(r.weight) : num(r.weight) || null, reps: num(r.reps), duration: num(r.duration) }));
+  return sets.map((r) => ({
+    weight: kind === "weighted" ? num(r.weight) : num(r.weight) || null,
+    reps: num(r.reps),
+    duration: num(r.duration),
+  }));
 }
 
 let rowKey = 0;
@@ -267,169 +311,208 @@ function emptySet() {
 function exercisePage(route) {
   const db = loadDb();
   const record = route.id ? db.entries.find((e) => e.id === route.id) : null;
-  const exercise = db.exercises.find((e) => e.id === (record ? record.exerciseId : Number(route.query.exercise)));
+  const exercise = db.exercises.find(
+    (e) => e.id === (record ? record.exerciseId : Number(route.query.exercise)),
+  );
 
-  return formPage({ record, collection: "entries", path: "/entries", keep: ["rows"] }, {
-    exercise,
-    fields: SET_FIELDS[exercise.kind],
-    rows: [],
-    get iconUrl() {
-      return Alpine.store("icons")[exercise.id] ?? null;
-    },
-    // The exercise dialog's edits. An image is undefined when unchanged and null when removed.
-    draft: { name: "", notes: "" },
-    editSaving: false,
-    editError: "",
+  return formPage(
+    { record, collection: "entries", path: "/entries", keep: ["rows"] },
+    {
+      exercise,
+      fields: SET_FIELDS[exercise.kind],
+      rows: [],
+      get iconUrl() {
+        return Alpine.store("icons")[exercise.id] ?? null;
+      },
+      // The exercise dialog's edits. An image is undefined when unchanged and null when removed.
+      draft: { name: "", notes: "" },
+      editSaving: false,
+      editError: "",
 
-    restore(kept) {
-      Object.assign(this, kept, { rows: kept.rows.map(keyed) });
-    },
-    history() {
-      return db.entries.filter((e) => e.exerciseId === exercise.id);
-    },
-    parts(entry) {
-      return setParts(entry.sets, exercise.kind);
-    },
-    fill() {
-      const src = record ?? this.last;
-      this.rows = src ? src.sets.map(keyed) : [emptySet()];
-    },
-    values() {
-      return { exerciseId: exercise.id, day: this.day, notes: this.notes, sets: storedSets(this.rows, exercise.kind) };
-    },
-    savedValues() {
-      return { ...pick(record, ["exerciseId", "day", "notes"]), sets: storedSets(record.sets, exercise.kind) };
-    },
-    addSet() {
-      const lastRow = this.rows[this.rows.length - 1];
-      this.rows.push(lastRow ? keyed(lastRow) : emptySet());
-      this.touch();
-      this.$nextTick(() => this.$refs.addSet?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
-    },
-    // The first tap arms a set's remove button and the second removes the set.
-    removeRow(i) {
-      const key = this.rows[i].key;
-      if (this.armed !== key) {
-        this.armed = key;
-        return;
-      }
-      this.rows.splice(i, 1);
-      this.touch();
-    },
-
-    async openEdit() {
-      this.draft = { name: exercise.name, notes: exercise.notes, icon: undefined, photo: undefined, iconUrl: this.iconUrl, photoUrl: null };
-      this.editError = "";
-      this.$refs.nameInput.setCustomValidity("");
-      this.$refs.editDialog.showModal();
-      // showModal focuses the name field, which would open the keyboard.
-      this.$refs.editDialog.focus();
-      const photo = await getImage(exercise.id, "photo");
-      if (photo && this.draft.photo === undefined) this.draft.photoUrl = URL.createObjectURL(photo);
-    },
-    async iconChosen(event) {
-      const file = event.target.files[0];
-      event.target.value = "";
-      if (!file) return;
-      this.draft.icon = await shrinkImage(file, ICON_SIZE);
-      this.draft.iconUrl = URL.createObjectURL(this.draft.icon);
-    },
-    photoChosen(event) {
-      const file = event.target.files[0];
-      event.target.value = "";
-      if (!file) return;
-      this.draft.photo = file;
-      this.draft.photoUrl = URL.createObjectURL(file);
-    },
-    removeImage(kind) {
-      this.draft[kind] = null;
-      this.draft[`${kind}Url`] = null;
-    },
-    async saveEdit() {
-      const name = this.draft.name.trim();
-      const taken = db.exercises.some((e) => e.id !== exercise.id && e.name.toLowerCase() === name.toLowerCase());
-      if (!name || taken) {
-        this.$refs.nameInput.setCustomValidity(name ? "An exercise with that name already exists." : "Enter a name.");
-        this.$refs.nameInput.reportValidity();
-        return;
-      }
-      this.editSaving = true;
-      try {
-        for (const kind of ["icon", "photo"]) {
-          if (this.draft[kind] === null) await deleteImage(exercise.id, kind);
-          else if (this.draft[kind]) await putImage(exercise.id, kind, this.draft[kind]);
+      restore(kept) {
+        Object.assign(this, kept, { rows: kept.rows.map(keyed) });
+      },
+      history() {
+        return db.entries.filter((e) => e.exerciseId === exercise.id);
+      },
+      parts(entry) {
+        return setParts(entry.sets, exercise.kind);
+      },
+      fill() {
+        const src = record ?? this.last;
+        this.rows = src ? src.sets.map(keyed) : [emptySet()];
+      },
+      values() {
+        return {
+          exerciseId: exercise.id,
+          day: this.day,
+          notes: this.notes,
+          sets: storedSets(this.rows, exercise.kind),
+        };
+      },
+      savedValues() {
+        return {
+          ...pick(record, ["exerciseId", "day", "notes"]),
+          sets: storedSets(record.sets, exercise.kind),
+        };
+      },
+      addSet() {
+        const lastRow = this.rows[this.rows.length - 1];
+        this.rows.push(lastRow ? keyed(lastRow) : emptySet());
+        this.touch();
+        this.$nextTick(() =>
+          this.$refs.addSet?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+        );
+      },
+      // The first tap arms a set's remove button and the second removes the set.
+      removeRow(i) {
+        const key = this.rows[i].key;
+        if (this.armed !== key) {
+          this.armed = key;
+          return;
         }
-        Object.assign(exercise, { name, notes: this.draft.notes.trim() });
-        saveDb(db);
-        if (this.draft.icon === null) delete Alpine.store("icons")[exercise.id];
-        else if (this.draft.icon) Alpine.store("icons")[exercise.id] = this.draft.iconUrl;
-        this.$refs.editDialog.close();
-      } catch {
-        this.editError = "Couldn't save the exercise.";
-      } finally {
-        this.editSaving = false;
-      }
+        this.rows.splice(i, 1);
+        this.touch();
+      },
+
+      async openEdit() {
+        this.draft = {
+          name: exercise.name,
+          notes: exercise.notes,
+          icon: undefined,
+          photo: undefined,
+          iconUrl: this.iconUrl,
+          photoUrl: null,
+        };
+        this.editError = "";
+        this.$refs.nameInput.setCustomValidity("");
+        this.$refs.editDialog.showModal();
+        // showModal focuses the name field, which would open the keyboard.
+        this.$refs.editDialog.focus();
+        const photo = await getImage(exercise.id, "photo");
+        if (photo && this.draft.photo === undefined)
+          this.draft.photoUrl = URL.createObjectURL(photo);
+      },
+      async iconChosen(event) {
+        const file = event.target.files[0];
+        event.target.value = "";
+        if (!file) return;
+        this.draft.icon = await shrinkImage(file, ICON_SIZE);
+        this.draft.iconUrl = URL.createObjectURL(this.draft.icon);
+      },
+      photoChosen(event) {
+        const file = event.target.files[0];
+        event.target.value = "";
+        if (!file) return;
+        this.draft.photo = file;
+        this.draft.photoUrl = URL.createObjectURL(file);
+      },
+      removeImage(kind) {
+        this.draft[kind] = null;
+        this.draft[`${kind}Url`] = null;
+      },
+      async saveEdit() {
+        const name = this.draft.name.trim();
+        const taken = db.exercises.some(
+          (e) => e.id !== exercise.id && e.name.toLowerCase() === name.toLowerCase(),
+        );
+        if (!name || taken) {
+          this.$refs.nameInput.setCustomValidity(
+            name ? "An exercise with that name already exists." : "Enter a name.",
+          );
+          this.$refs.nameInput.reportValidity();
+          return;
+        }
+        this.editSaving = true;
+        try {
+          for (const kind of ["icon", "photo"]) {
+            if (this.draft[kind] === null) await deleteImage(exercise.id, kind);
+            else if (this.draft[kind]) await putImage(exercise.id, kind, this.draft[kind]);
+          }
+          Object.assign(exercise, { name, notes: this.draft.notes.trim() });
+          saveDb(db);
+          if (this.draft.icon === null) delete Alpine.store("icons")[exercise.id];
+          else if (this.draft.icon) Alpine.store("icons")[exercise.id] = this.draft.iconUrl;
+          this.$refs.editDialog.close();
+        } catch {
+          this.editError = "Couldn't save the exercise.";
+        } finally {
+          this.editSaving = false;
+        }
+      },
     },
-  });
+  );
 }
 
 // Fields without a `step` are typed in rather than stepped.
 const MINUTES = { key: "minutes", label: "minutes", step: 1 };
 
 const CARDIO_FIELDS = {
-  stairstepper: [MINUTES, { key: "level", label: "level", step: 1, whole: true }, { key: "steps", label: "steps", whole: true }],
-  treadmill: [MINUTES, { key: "speed", label: "mph", step: 0.1 }, { key: "incline", label: "incline %", step: 0.5 }, { key: "distance", label: "distance (mi)" }],
+  stairstepper: [
+    MINUTES,
+    { key: "level", label: "level", step: 1, whole: true },
+    { key: "steps", label: "steps", whole: true },
+  ],
+  treadmill: [
+    MINUTES,
+    { key: "speed", label: "mph", step: 0.1 },
+    { key: "incline", label: "incline %", step: 0.5 },
+    { key: "distance", label: "distance (mi)" },
+  ],
 };
 
 function cardioPage(route) {
   const db = loadDb();
   const record = route.id ? db.cardio.find((c) => c.id === route.id) : null;
 
-  return formPage({ record, collection: "cardio", path: "/cardio", keep: ["machine", "form"] }, {
-    machines: MACHINES,
-    machine: record ? record.machine : (newest(db.cardio)?.machine ?? "stairstepper"),
-    form: {},
-    get fields() {
-      return CARDIO_FIELDS[this.machine];
+  return formPage(
+    { record, collection: "cardio", path: "/cardio", keep: ["machine", "form"] },
+    {
+      machines: MACHINES,
+      machine: record ? record.machine : (newest(db.cardio)?.machine ?? "stairstepper"),
+      form: {},
+      get fields() {
+        return CARDIO_FIELDS[this.machine];
+      },
+      history() {
+        return db.cardio.filter((c) => c.machine === this.machine);
+      },
+      parts: cardioParts,
+      // Duration, level, speed, and incline carry over from last time; steps and distance don't.
+      fill() {
+        const own = record?.machine === this.machine ? record : null;
+        const src = own ?? this.last;
+        this.form = {
+          minutes: src ? src.duration / 60 : null,
+          level: src?.level ?? null,
+          speed: src?.speed ?? null,
+          incline: src?.incline ?? null,
+          steps: own?.steps ?? null,
+          distance: own?.distance ?? null,
+        };
+      },
+      values() {
+        const f = this.form;
+        const stairs = this.machine === "stairstepper";
+        return {
+          machine: this.machine,
+          day: this.day,
+          duration: Math.round(num(f.minutes) * 60),
+          level: stairs ? num(f.level) : null,
+          steps: stairs ? num(f.steps) : null,
+          speed: stairs ? null : num(f.speed),
+          incline: stairs ? null : num(f.incline),
+          distance: stairs ? null : num(f.distance),
+          notes: this.notes,
+        };
+      },
+      machineChanged() {
+        this.refreshLast();
+        this.fill();
+        this.dirty = false;
+      },
     },
-    history() {
-      return db.cardio.filter((c) => c.machine === this.machine);
-    },
-    parts: cardioParts,
-    // Duration, level, speed, and incline carry over from last time; steps and distance don't.
-    fill() {
-      const own = record?.machine === this.machine ? record : null;
-      const src = own ?? this.last;
-      this.form = {
-        minutes: src ? src.duration / 60 : null,
-        level: src?.level ?? null,
-        speed: src?.speed ?? null,
-        incline: src?.incline ?? null,
-        steps: own?.steps ?? null,
-        distance: own?.distance ?? null,
-      };
-    },
-    values() {
-      const f = this.form;
-      const stairs = this.machine === "stairstepper";
-      return {
-        machine: this.machine,
-        day: this.day,
-        duration: Math.round(num(f.minutes) * 60),
-        level: stairs ? num(f.level) : null,
-        steps: stairs ? num(f.steps) : null,
-        speed: stairs ? null : num(f.speed),
-        incline: stairs ? null : num(f.incline),
-        distance: stairs ? null : num(f.distance),
-        notes: this.notes,
-      };
-    },
-    machineChanged() {
-      this.refreshLast();
-      this.fill();
-      this.dirty = false;
-    },
-  });
+  );
 }
 
 const WEIGHT_FIELD = { key: "weight", label: "lb", step: 0.2 };
@@ -438,18 +521,21 @@ function weighInPage(route) {
   const db = loadDb();
   const record = route.id ? db.weighIns.find((w) => w.id === route.id) : null;
 
-  return formPage({ record, collection: "weighIns", path: "/weigh-ins", keep: ["form"] }, {
-    field: WEIGHT_FIELD,
-    form: {},
-    history() {
-      return db.weighIns;
+  return formPage(
+    { record, collection: "weighIns", path: "/weigh-ins", keep: ["form"] },
+    {
+      field: WEIGHT_FIELD,
+      form: {},
+      history() {
+        return db.weighIns;
+      },
+      parts: weighInParts,
+      fill() {
+        this.form = { weight: (record ?? this.last)?.weight ?? null };
+      },
+      values() {
+        return { day: this.day, weight: num(this.form.weight), notes: this.notes };
+      },
     },
-    parts: weighInParts,
-    fill() {
-      this.form = { weight: (record ?? this.last)?.weight ?? null };
-    },
-    values() {
-      return { day: this.day, weight: num(this.form.weight), notes: this.notes };
-    },
-  });
+  );
 }

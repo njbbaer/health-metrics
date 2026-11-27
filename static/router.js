@@ -14,7 +14,13 @@ function matchRoute(href) {
   if (url.origin !== location.origin) return null;
   for (const [name, pattern] of ROUTES) {
     const match = url.pathname.match(pattern);
-    if (match) return { name, id: Number(match[1]) || null, query: Object.fromEntries(url.searchParams), url: url.pathname + url.search };
+    if (match)
+      return {
+        name,
+        id: Number(match[1]) || null,
+        query: Object.fromEntries(url.searchParams),
+        url: url.pathname + url.search,
+      };
   }
   return null;
 }
@@ -22,7 +28,9 @@ function matchRoute(href) {
 // Goes back to the feed already in this tab's history, so saved forms sit ahead of it
 // instead of piling up behind it.
 function returnToFeed() {
-  const feed = navigation.entries().findLast((e) => e.index < navigation.currentEntry.index && matchRoute(e.url)?.name === "feed");
+  const feed = navigation
+    .entries()
+    .findLast((e) => e.index < navigation.currentEntry.index && matchRoute(e.url)?.name === "feed");
   if (feed) navigation.traverseTo(feed.key);
   else navigation.navigate("/", { history: "replace" });
 }
@@ -52,7 +60,8 @@ function restoreScroll() {
 window.addEventListener("pagehide", saveScroll);
 
 document.addEventListener("alpine:initialized", () => {
-  if (["traverse", "reload"].includes(navigation.activation.navigationType)) requestAnimationFrame(restoreScroll);
+  if (["traverse", "reload"].includes(navigation.activation.navigationType))
+    requestAnimationFrame(restoreScroll);
 });
 
 // The form on screen. Its unsaved edits are kept with its history entry when you leave it,
@@ -75,7 +84,8 @@ function app() {
     route: matchRoute(location.href) ?? FEED,
 
     keepForm() {
-      if (activeForm && FORM_ROUTES.includes(this.route.name)) navigation.updateCurrentEntry({ state: { form: activeForm.formState() } });
+      if (activeForm && FORM_ROUTES.includes(this.route.name))
+        navigation.updateCurrentEntry({ state: { form: activeForm.formState() } });
     },
 
     init() {
@@ -86,7 +96,13 @@ function app() {
       });
       navigation.addEventListener("navigate", (event) => {
         // Reloads stay real reloads, so they re-read the data.
-        if (!event.canIntercept || event.hashChange || event.downloadRequest || event.navigationType === "reload") return;
+        if (
+          !event.canIntercept ||
+          event.hashChange ||
+          event.downloadRequest ||
+          event.navigationType === "reload"
+        )
+          return;
         const route = matchRoute(event.destination.url);
         if (!route) return;
         saveScroll();

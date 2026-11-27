@@ -1,0 +1,6 @@
+#!/bin/sh
+# Checks formatting, lint, and types before each commit; `npm run lint` fixes what it can.
+status=0
+npx biome check || status=1
+npx tsc || status=1
+exit $status

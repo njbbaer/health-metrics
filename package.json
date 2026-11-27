@@ -8,6 +8,7 @@
     "hono": "4.13.23"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.9",
     "@playwright/test": "1.65.1",
     "@tailwindcss/cli": "4.3.5",
     "@types/node": "24.19.4",
@@ -16,9 +17,14 @@
     "typescript": "7.0.2"
   },
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks",
     "dev": "npm run css -- --watch=always & node --watch server.ts",
     "start": "node server.ts",
     "css": "tailwindcss --input css/app.css --output static/app.css --minify",
-    "test": "playwright test"
+    "test": "playwright test",
+    "lint": "biome check --write && tsc"
+  },
+  "allowScripts": {
+    "@parcel/watcher": false
   }
 }

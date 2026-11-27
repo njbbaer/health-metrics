@@ -8,6 +8,7 @@
 
 /* Hides Alpine's components until it has rendered them. */
 [x-cloak] {
+  /* biome-ignore lint/complexity/noImportantStyles: it must win over display utilities. */
   display: none !important;
 }
 

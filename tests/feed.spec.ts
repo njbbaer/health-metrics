@@ -13,9 +13,7 @@ test("weigh-in on a rest day is listed", async ({ page }) => {
 
 test("entry note shows in feed", async ({ page }) => {
   await go(page, "/");
-  await expect(
-    page.locator("main section").nth(1).getByText("Left elbow felt off"),
-  ).toBeVisible();
+  await expect(page.locator("main section").nth(1).getByText("Left elbow felt off")).toBeVisible();
 });
 
 test("day note add, edit, and clear", async ({ page }) => {

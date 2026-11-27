@@ -20,7 +20,6 @@ import {
   setParts,
   weighInParts,
 } from "./data.js";
-import { deleteImage, getImage, putImage } from "./images.js";
 import {
   FEED,
   goBack,
@@ -50,15 +49,6 @@ async function shrinkImage(blob, size) {
   return canvas.convertToBlob({ type: "image/webp", quality: 0.9 });
 }
 
-// Icon URLs by exercise ID, loaded once when the app opens.
-async function loadIcons() {
-  const ids = getData().exercises.map((e) => e.id);
-  const blobs = await Promise.all(ids.map((id) => getImage(id, "icon")));
-  ids.forEach((id, i) => {
-    if (blobs[i]) Alpine.store("icons")[id] = URL.createObjectURL(blobs[i]);
-  });
-}
-
 // The db list each form screen's records live in.
 const RECORDS = { entry: "entries", cardio: "cardio", weighIn: "weighIns" };
 
@@ -86,7 +76,7 @@ function feedDays(db) {
     itemsFor(e.day).push({
       key: `e${e.id}`,
       href: `/entries/${e.id}`,
-      icon: Alpine.store("icons")[ex.id],
+      icon: ex.icon,
       glyph: "dumbbell",
       title: ex.name,
       parts: setParts(e.sets, ex.kind),
@@ -367,7 +357,7 @@ function exercisePage(route) {
       fields: SET_FIELDS[exercise.kind],
       rows: [],
       get iconUrl() {
-        return Alpine.store("icons")[exercise.id] ?? null;
+        return exercise.icon;
       },
       // The exercise dialog's edits. An image is undefined when unchanged and null when removed.
       draft: { name: "", notes: "" },
@@ -420,23 +410,20 @@ function exercisePage(route) {
         this.touch();
       },
 
-      async openEdit() {
+      openEdit() {
         this.draft = {
           name: exercise.name,
           notes: exercise.notes,
           icon: undefined,
           photo: undefined,
-          iconUrl: this.iconUrl,
-          photoUrl: null,
+          iconUrl: exercise.icon,
+          photoUrl: exercise.photo,
         };
         this.editError = "";
         this.$refs.nameInput.setCustomValidity("");
         this.$refs.editDialog.showModal();
         // showModal focuses the name field, which would open the keyboard.
         this.$refs.editDialog.focus();
-        const photo = await getImage(exercise.id, "photo");
-        if (photo && this.draft.photo === undefined)
-          this.draft.photoUrl = URL.createObjectURL(photo);
       },
       async iconChosen(event) {
         const file = event.target.files[0];
@@ -470,17 +457,21 @@ function exercisePage(route) {
         }
         this.editSaving = true;
         try {
-          const saved = await request("PUT", `/api/exercises/${exercise.id}`, {
+          // The name goes first, so a duplicate is caught before any image uploads.
+          let saved = await request("PUT", `/api/exercises/${exercise.id}`, {
             name,
             notes: this.draft.notes,
           });
           for (const kind of ["icon", "photo"]) {
-            if (this.draft[kind] === null) await deleteImage(exercise.id, kind);
-            else if (this.draft[kind]) await putImage(exercise.id, kind, this.draft[kind]);
+            const url = `/api/exercises/${exercise.id}/images/${kind}`;
+            if (this.draft[kind] === null && exercise[kind]) {
+              await request("DELETE", url);
+              saved = { ...saved, [kind]: null };
+            } else if (this.draft[kind]) {
+              saved = await request("PUT", url, this.draft[kind]);
+            }
           }
           Object.assign(exercise, saved);
-          if (this.draft.icon === null) delete Alpine.store("icons")[exercise.id];
-          else if (this.draft.icon) Alpine.store("icons")[exercise.id] = this.draft.iconUrl;
           this.$refs.editDialog.close();
         } catch (error) {
           if (error instanceof ApiError && error.status === 409) {
@@ -602,7 +593,6 @@ function app() {
     goBack,
 
     init() {
-      loadIcons();
       window.addEventListener("pagehide", () => keepForm(this.route.name));
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "hidden") keepForm(this.route.name);
@@ -645,7 +635,6 @@ function app() {
   };
 }
 
-Alpine.store("icons", {});
 Alpine.data("app", app);
 Alpine.data("feedPage", feedPage);
 Alpine.data("pickerPage", pickerPage);

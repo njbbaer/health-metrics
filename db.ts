@@ -8,6 +8,7 @@ import type {
   EntrySet,
   Exercise,
   ExerciseInput,
+  ImageKind,
   WeighIn,
   WeighInInput,
 } from "./schemas.ts";
@@ -63,7 +64,10 @@ function transaction<T>(db: DatabaseSync, run: () => T): T {
 }
 
 // Columns are renamed to the names the frontend uses, and missing notes come back as "".
-const EXERCISE = "SELECT id, name, kind, coalesce(notes, '') AS notes FROM exercises";
+const EXERCISE = `SELECT id, name, kind, coalesce(notes, '') AS notes,
+  (SELECT created_at FROM exercise_images WHERE exercise_id = exercises.id AND kind = 'icon') AS icon,
+  (SELECT created_at FROM exercise_images WHERE exercise_id = exercises.id AND kind = 'photo') AS photo
+  FROM exercises`;
 const ENTRY =
   "SELECT id, exercise_id AS exerciseId, day, coalesce(notes, '') AS notes FROM entries";
 const SET =
@@ -83,7 +87,7 @@ export function loadData(db: DatabaseSync): Data {
     notes: string;
   }[];
   return {
-    exercises: db.prepare(`${EXERCISE} ORDER BY id`).all() as Exercise[],
+    exercises: (db.prepare(`${EXERCISE} ORDER BY id`).all() as Exercise[]).map(withImageUrls),
     entries: entries.map((entry) => ({
       ...entry,
       sets: withoutEntryId(setsByEntry.get(entry.id)),
@@ -99,7 +103,18 @@ function withoutEntryId(sets: (EntrySet & { entryId: number })[] = []): EntrySet
 }
 
 export function getExercise(db: DatabaseSync, id: number) {
-  return db.prepare(`${EXERCISE} WHERE id = ?`).get(id) as Exercise | undefined;
+  const exercise = db.prepare(`${EXERCISE} WHERE id = ?`).get(id) as Exercise | undefined;
+  return exercise && withImageUrls(exercise);
+}
+
+// Turns each image's saved time into the URL it's served at. A replaced image gets a new URL,
+// so browsers can cache images for good.
+function withImageUrls(exercise: Exercise): Exercise {
+  const url = (kind: ImageKind) => {
+    const savedAt = exercise[kind];
+    return savedAt && `/api/exercises/${exercise.id}/images/${kind}?v=${Date.parse(savedAt)}`;
+  };
+  return { ...exercise, icon: url("icon"), photo: url("photo") };
 }
 
 export function createExercise(db: DatabaseSync, exercise: ExerciseInput) {
@@ -244,6 +259,38 @@ export function updateWeighIn(db: DatabaseSync, id: number, weighIn: WeighInInpu
 
 export function deleteWeighIn(db: DatabaseSync, id: number) {
   return db.prepare("DELETE FROM weigh_ins WHERE id = ?").run(id).changes > 0;
+}
+
+/** Stores an exercise's icon or photo, replacing any it had, and returns the exercise. */
+export function setImage(
+  db: DatabaseSync,
+  exerciseId: number,
+  kind: ImageKind,
+  image: Uint8Array,
+  contentType: string,
+) {
+  db.prepare(
+    `INSERT INTO exercise_images (exercise_id, kind, image, content_type) VALUES (?, ?, ?, ?)
+      ON CONFLICT (exercise_id, kind) DO UPDATE SET image = excluded.image,
+        content_type = excluded.content_type, created_at = excluded.created_at`,
+  ).run(exerciseId, kind, image, contentType);
+  return getExercise(db, exerciseId) as Exercise;
+}
+
+export function getImage(db: DatabaseSync, exerciseId: number, kind: ImageKind) {
+  return db
+    .prepare(
+      "SELECT image, content_type AS contentType FROM exercise_images WHERE exercise_id = ? AND kind = ?",
+    )
+    .get(exerciseId, kind) as { image: Uint8Array; contentType: string } | undefined;
+}
+
+export function deleteImage(db: DatabaseSync, exerciseId: number, kind: ImageKind) {
+  return (
+    db
+      .prepare("DELETE FROM exercise_images WHERE exercise_id = ? AND kind = ?")
+      .run(exerciseId, kind).changes > 0
+  );
 }
 
 /** Sets the day's note, or removes it when the note is empty. */

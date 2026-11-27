@@ -7,11 +7,13 @@ export class ApiError extends Error {
   }
 }
 
+// A body is sent as JSON, except an image, which is sent as is with its own type.
 export async function request(method, path, body) {
+  const json = body !== undefined && !(body instanceof Blob);
   const response = await fetch(path, {
     method,
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: json ? { "Content-Type": "application/json" } : undefined,
+    body: json ? JSON.stringify(body) : body,
   });
   if (!response.ok) {
     const { error } = await response.json().catch(() => ({ error: response.statusText }));

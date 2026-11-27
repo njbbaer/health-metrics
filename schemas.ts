@@ -64,7 +64,9 @@ export type EntryInput = { exerciseId: number; day: string; notes: string; sets:
 export type CardioInput = z.infer<typeof cardioInput>;
 export type WeighInInput = z.infer<typeof weighInInput>;
 
-export type Exercise = ExerciseInput & { id: number };
+export type ImageKind = "icon" | "photo";
+// An exercise's icon and photo are the URLs they're served at, or null.
+export type Exercise = ExerciseInput & { id: number } & Record<ImageKind, string | null>;
 export type Entry = EntryInput & { id: number };
 export type Cardio = CardioInput & { id: number };
 export type WeighIn = WeighInInput & { id: number };

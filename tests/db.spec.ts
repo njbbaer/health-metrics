@@ -74,6 +74,8 @@ test("exercise names are unique regardless of case", () => {
     name: "Rope Pushdown",
     kind: "weighted",
     notes: "Rope",
+    icon: null,
+    photo: null,
   });
   expect(updateExercise(db, 999, { name: "Nothing", notes: "" })).toBeUndefined();
 });

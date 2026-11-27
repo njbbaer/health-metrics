@@ -79,7 +79,7 @@ The app is a single page. The server answers every app URL with the same page, a
 - **Data:** on open, the app loads all exercises, entries, cardio sessions, weigh-ins, and day notes in one request and keeps them in memory, so switching screens never waits on the network. Screens update when the data changes. If it can't load, the page says so and offers to try again.
 - **Signing in again:** Cloudflare Access ends the session every 30 days. Opening the app after that goes through the sign-in page like any page load. In an app left open past then, a save fails with the usual banner, and reloading signs in again.
 - **Saving:** saves and deletes go to the JSON API. A save responds with the saved record, which the app puts in its copy of the data before going back to the feed. A duplicate exercise name is rejected with a 409.
-- **Images:** the dialog uploads an icon or photo to the API when you tap Save. The browser shrinks an icon to 256 px before uploading it.
+- **Images:** the dialog uploads an icon or photo to the API when you tap Save. The browser shrinks an icon to 256 px before uploading it. Uploads must be images of at most 20 MB.
 
 The API, under `/api`:
 

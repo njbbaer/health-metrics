@@ -118,8 +118,8 @@
                 <template x-for="ex in filtered" :key="ex.id">
                   <a :href="'/entries/new?exercise=' + ex.id" class="list-row items-center active:bg-base-300">
                     <div class="grid size-10 place-items-center overflow-hidden rounded-box bg-base-300 text-base-content/75">
-                      <img x-show="$store.icons[ex.id]" :src="$store.icons[ex.id]" alt="" loading="lazy" class="size-full object-contain p-0.5">
-                      <svg x-show="!$store.icons[ex.id]" class="size-6"><use href="#icon-dumbbell"/></svg>
+                      <img x-show="ex.icon" :src="ex.icon" alt="" loading="lazy" class="size-full object-contain p-0.5">
+                      <svg x-show="!ex.icon" class="size-6"><use href="#icon-dumbbell"/></svg>
                     </div>
                     <span class="list-col-grow text-lg" x-text="ex.name"></span>
                     <span class="badge" :class="ex.doneToday ? 'badge-primary' : 'badge-ghost'" x-text="ex.label"></span>

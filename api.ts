@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { type Context, Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { ZodError, z } from "zod";
 import {
@@ -10,10 +11,13 @@ import {
   DuplicateNameError,
   deleteCardio,
   deleteEntry,
+  deleteImage,
   deleteWeighIn,
   getExercise,
+  getImage,
   loadData,
   setDayNote,
+  setImage,
   updateCardio,
   updateEntry,
   updateExercise,
@@ -26,16 +30,20 @@ import {
   entryInput,
   exerciseInput,
   exerciseUpdate,
+  type ImageKind,
   weighInInput,
 } from "./schemas.ts";
+
+const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
 export function api(db: DatabaseSync) {
   const api = new Hono();
 
   // Browsers may otherwise answer a request from their cache, such as on back and forward.
+  // Images set their own caching.
   api.use(async (c, next) => {
     await next();
-    c.header("Cache-Control", "no-store");
+    if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store");
   });
 
   api.get("/data", (c) => c.json(loadData(db)));
@@ -46,6 +54,37 @@ export function api(db: DatabaseSync) {
   api.put("/exercises/:id{[0-9]+}", async (c) => {
     return c.json(found(updateExercise(db, id(c), exerciseUpdate.parse(await c.req.json()))));
   });
+
+  // An image's URL changes when it's replaced, so a URL with a version is kept for a year.
+  const imagePath = "/exercises/:id{[0-9]+}/images/:kind{icon|photo}";
+  const kind = (c: Context) => c.req.param("kind") as ImageKind;
+  api.get(imagePath, (c) => {
+    const { image, contentType } = found(getImage(db, id(c), kind(c)));
+    c.header("Content-Type", contentType);
+    c.header(
+      "Cache-Control",
+      c.req.query("v") ? "public, max-age=31536000, immutable" : "no-cache",
+    );
+    return c.body(new Uint8Array(image));
+  });
+  api.put(
+    imagePath,
+    bodyLimit({
+      maxSize: MAX_IMAGE_BYTES,
+      onError: (c) => c.json({ error: "The image is larger than 20 MB" }, 413),
+    }),
+    async (c) => {
+      const contentType = c.req.header("Content-Type") ?? "";
+      if (!contentType.startsWith("image/")) {
+        throw new HTTPException(400, { message: "Not an image" });
+      }
+      found(getExercise(db, id(c)));
+      const bytes = new Uint8Array(await c.req.arrayBuffer());
+      if (!bytes.length) throw new HTTPException(400, { message: "The image is empty" });
+      return c.json(setImage(db, id(c), kind(c), bytes, contentType));
+    },
+  );
+  api.delete(imagePath, (c) => deleted(c, deleteImage(db, id(c), kind(c))));
 
   // An entry's sets are checked against its exercise's kind.
   async function entryBody(c: Context) {

@@ -70,7 +70,10 @@ test("exercise names must be unique and non-empty", async () => {
     kind: "weighted",
     notes: "",
   });
-  expect(curl).toEqual({ status: 201, body: { id: 1, name: "Curl", kind: "weighted", notes: "" } });
+  expect(curl).toEqual({
+    status: 201,
+    body: { id: 1, name: "Curl", kind: "weighted", notes: "", icon: null, photo: null },
+  });
   expect(
     (await send("POST", "/api/exercises", { name: "CURL", kind: "weighted", notes: "" })).status,
   ).toBe(409);
@@ -84,7 +87,14 @@ test("exercise names must be unique and non-empty", async () => {
     await send("PUT", "/api/exercises/1", { name: "Hammer Curl", notes: "Neutral grip" }),
   ).toEqual({
     status: 200,
-    body: { id: 1, name: "Hammer Curl", kind: "weighted", notes: "Neutral grip" },
+    body: {
+      id: 1,
+      name: "Hammer Curl",
+      kind: "weighted",
+      notes: "Neutral grip",
+      icon: null,
+      photo: null,
+    },
   });
 });
 
@@ -194,4 +204,58 @@ test("API responses are never cached", async () => {
   for (const path of ["/api/data", "/api/nope"]) {
     expect((await app.request(path)).headers.get("cache-control")).toBe("no-store");
   }
+});
+
+test("images are stored, served, replaced, and removed", async () => {
+  const app = createApp(openDb(":memory:"));
+  await app.request("/api/exercises", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "Curl", kind: "weighted", notes: "" }),
+  });
+  const put = (body: string, type = "image/webp") =>
+    app.request("/api/exercises/1/images/icon", {
+      method: "PUT",
+      headers: { "Content-Type": type },
+      body,
+    });
+
+  const first = await (await put("first icon")).json();
+  expect(first.icon).toMatch(/^\/api\/exercises\/1\/images\/icon\?v=\d+$/);
+  expect(first.photo).toBeNull();
+  const served = await app.request(first.icon);
+  expect(served.headers.get("content-type")).toBe("image/webp");
+  expect(served.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+  expect(await served.text()).toBe("first icon");
+
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const second = await (await put("second icon", "image/png")).json();
+  expect(second.icon).not.toBe(first.icon);
+  const data = await (await app.request("/api/data")).json();
+  expect(data.exercises[0].icon).toBe(second.icon);
+  expect(await (await app.request(second.icon)).text()).toBe("second icon");
+
+  expect((await app.request("/api/exercises/1/images/icon", { method: "DELETE" })).status).toBe(
+    204,
+  );
+  expect((await app.request(second.icon)).status).toBe(404);
+  const after = await (await app.request("/api/data")).json();
+  expect(after.exercises[0].icon).toBeNull();
+});
+
+test("only images of up to 20 MB are accepted, for existing exercises", async () => {
+  const app = createApp(openDb(":memory:"));
+  await app.request("/api/exercises", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "Curl", kind: "weighted", notes: "" }),
+  });
+  const put = (path: string, body: string | Uint8Array<ArrayBuffer>, type: string) =>
+    app.request(path, { method: "PUT", headers: { "Content-Type": type }, body });
+  const icon = "/api/exercises/1/images/icon";
+  expect((await put(icon, "<svg/>", "text/html")).status).toBe(400);
+  expect((await put(icon, "", "image/png")).status).toBe(400);
+  expect((await put(icon, new Uint8Array(20 * 1024 * 1024 + 1), "image/jpeg")).status).toBe(413);
+  expect((await put("/api/exercises/999/images/icon", "x", "image/png")).status).toBe(404);
+  expect((await put("/api/exercises/1/images/banner", "x", "image/png")).status).toBe(404);
 });

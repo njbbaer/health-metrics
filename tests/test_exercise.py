@@ -3,7 +3,7 @@ import re
 from PIL import Image
 from playwright.sync_api import Page, expect
 
-from helpers import arrive, db, go, ready
+from helpers import arrive, box, db, go, ready
 
 TRASH = re.compile(r"^(Remove set|Tap again to remove)$")
 
@@ -33,8 +33,14 @@ def test_invalid_values_block_save(page: Page):
     expect(page.locator("main input:user-invalid")).to_have_count(2)
     assert page.url.endswith("/entries/new?exercise=1")
     error_color = page.evaluate(
-        """() => { const d = document.createElement('div'); d.style.color = 'var(--color-error)'; document.body.append(d);
-        const c = getComputedStyle(d).color; d.remove(); return c; }"""
+        """() => {
+            const d = document.createElement('div');
+            d.style.color = 'var(--color-error)';
+            document.body.append(d);
+            const c = getComputedStyle(d).color;
+            d.remove();
+            return c;
+        }"""
     )
     assert emptied.evaluate("e => getComputedStyle(e).borderTopColor") == error_color
 
@@ -86,7 +92,11 @@ def test_note_stays_open_when_cleared(page: Page):
 def test_clearing_date_keeps_previous(page: Page):
     go(page, "/entries/new?exercise=1")
     page.evaluate(
-        "() => { const el = document.querySelector('input[type=date]'); el.value = ''; el.dispatchEvent(new Event('change', {bubbles: true})); }"
+        """() => {
+            const el = document.querySelector('input[type=date]');
+            el.value = '';
+            el.dispatchEvent(new Event('change', {bubbles: true}));
+        }"""
     )
     expect(page.get_by_role("button", name="Today")).to_be_visible()
 
@@ -145,7 +155,10 @@ def test_icon_is_shrunk_and_shown_in_picker(page: Page, tmp_path):
     dialog.get_by_role("button", name="Save").click()
     expect(page.locator("header img")).to_be_visible()
     size = page.evaluate(
-        "async () => { const b = await createImageBitmap(await getImage(2, 'icon')); return [b.width, b.height]; }"
+        """async () => {
+            const b = await createImageBitmap(await getImage(2, 'icon'));
+            return [b.width, b.height];
+        }"""
     )
     assert size == [256, 256], size
     go(page, "/exercises")
@@ -181,8 +194,8 @@ def test_edit_dialog_does_not_focus_a_text_field(page: Page):
 def test_header_taps(page: Page):
     go(page, "/entries/new?exercise=1")
     dialog = page.locator("dialog[aria-label='Edit exercise']")
-    edit = page.get_by_role("button", name="Edit exercise").bounding_box()
-    name = page.get_by_role("heading", name="Lat Pulldown").bounding_box()
+    edit = box(page.get_by_role("button", name="Edit exercise"))
+    name = box(page.get_by_role("heading", name="Lat Pulldown"))
     middle = edit["y"] + edit["height"] / 2
     # The icon, the name, and the empty space after the name.
     for x, y in (

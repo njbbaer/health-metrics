@@ -1,7 +1,12 @@
+import threading
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from playwright.sync_api import Page, expect
+from werkzeug.serving import make_server
+
+from app import app
 
 CDN = Path(__file__).parent / "cdn"
 CDN_FILES = {
@@ -20,6 +25,15 @@ expect.set_options(timeout=3000)
 
 
 @pytest.fixture(scope="session")
+def base_url() -> Iterator[str]:
+    """Runs the app on a free port for the test run; pages resolve paths against it."""
+    server = make_server("127.0.0.1", 0, app, threaded=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_port}"
+    server.shutdown()
+
+
+@pytest.fixture(scope="session")
 def browser_context_args(browser_context_args):
     return {
         **browser_context_args,
@@ -29,8 +43,11 @@ def browser_context_args(browser_context_args):
 
 
 @pytest.fixture
-def page(context) -> Page:
-    """A page in a fresh context, so each test starts from the seed data, failing on any JS error."""
+def page(context) -> Iterator[Page]:
+    """A page in a fresh context, so each test starts from the seed data.
+
+    The test fails on any JS error.
+    """
 
     def serve(path: Path, content_type: str):
         return lambda route: route.fulfill(path=path, content_type=content_type)

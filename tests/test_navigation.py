@@ -41,7 +41,9 @@ def test_history_does_not_pile_up(page: Page):
     page.get_by_role("button", name="Save").click()
     arrive(page, "/")
     pages = page.evaluate(
-        "navigation.entries().slice(0, navigation.currentEntry.index + 1).map(e => new URL(e.url).pathname)"
+        """navigation.entries()
+            .slice(0, navigation.currentEntry.index + 1)
+            .map(e => new URL(e.url).pathname)"""
     )
     assert pages.count("/") == 1, pages
 
@@ -73,6 +75,7 @@ def test_last_time_box_opens_that_entry(page: Page):
     go(page, "/entries/new?exercise=1")
     last = page.get_by_role("link", name=re.compile("^Last time"))
     href = last.get_attribute("href")
+    assert href
     last.click()
     arrive(page, re.escape(href))
     assert re.fullmatch(r"/entries/\d+", href), href

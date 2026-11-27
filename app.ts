@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { serveStatic } from "@hono/node-server/serve-static";
@@ -6,12 +7,44 @@ import { Hono } from "hono";
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 const PAGE = `${ROOT}templates/index.html`;
 const ALPINE = `${ROOT}node_modules/alpinejs/dist/cdn.min.js`;
+const STATIC_URL = /(?<=(?:src|href)=")\/static\/[^"]+/g;
 
 export const app = new Hono();
 
+// A URL with a fingerprint always serves the same content, so browsers can keep it for a year.
+app.use("/static/*", async (c, next) => {
+  await next();
+  if (c.res.ok) {
+    c.header(
+      "Cache-Control",
+      c.req.query("v") ? "public, max-age=31536000, immutable" : "no-cache",
+    );
+  }
+});
 app.get("/static/alpine.js", serveStatic({ path: ALPINE }));
 app.use("/static/*", serveStatic({ root: ROOT }));
 app.get("/static/*", (c) => c.notFound());
 
 // Every other URL gets the app page, which picks the screen from the URL.
-app.get("*", async (c) => c.html(await readFile(PAGE, "utf8")));
+app.get("*", async (c) => {
+  c.header("Cache-Control", "no-cache");
+  return c.html(await appPage());
+});
+
+/** The app page, with a fingerprint of each static file's contents added to its URL. */
+async function appPage() {
+  const page = await readFile(PAGE, "utf8");
+  const urls = new Set(page.match(STATIC_URL));
+  const fingerprints = new Map(
+    await Promise.all([...urls].map(async (url) => [url, await fingerprint(url)] as const)),
+  );
+  return page.replace(STATIC_URL, (url) => `${url}?v=${fingerprints.get(url)}`);
+}
+
+async function fingerprint(url: string) {
+  const file = url === "/static/alpine.js" ? ALPINE : ROOT + url.slice(1);
+  return createHash("sha256")
+    .update(await readFile(file))
+    .digest("hex")
+    .slice(0, 10);
+}

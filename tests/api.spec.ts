@@ -188,3 +188,10 @@ test("the data load returns every record", async () => {
     dayNotes: {},
   });
 });
+
+test("API responses are never cached", async () => {
+  const app = createApp(openDb(":memory:"));
+  for (const path of ["/api/data", "/api/nope"]) {
+    expect((await app.request(path)).headers.get("cache-control")).toBe("no-store");
+  }
+});

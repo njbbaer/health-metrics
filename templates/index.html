@@ -10,7 +10,6 @@
   <link rel="manifest" href="/static/manifest.webmanifest" crossorigin="use-credentials">
   <link href="/static/app.css" rel="stylesheet">
   <script type="module" src="/static/app.js"></script>
-  <script defer src="/static/alpine.js"></script>
 </head>
 <body class="h-dvh bg-base-100 text-base-content">
   <!-- Line icons from Tabler (MIT), drawn at 24 px. The dumbbell is the one Tabler calls "barbell". -->
@@ -20,6 +19,10 @@
     <symbol id="icon-stairstepper" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 5h-5v5h-5v5h-5v5h-5"/></g></symbol>
     <symbol id="icon-weigh-in" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a4 4 0 0 1 4 -4h10a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-10a4 4 0 0 1 -4 -4v-10"/><path d="M12 7c1.956 0 3.724 .802 5 2.095l-2.956 2.904a3 3 0 0 0 -2.038 -.799a3 3 0 0 0 -2.038 .798l-2.956 -2.903a6.979 6.979 0 0 1 5 -2.095"/></g></symbol>
   </svg>
+  <div id="load-error" hidden class="mx-auto max-w-md space-y-3 px-4 pt-5">
+    <p role="alert" class="alert alert-error">Couldn't load your data.</p>
+    <button type="button" class="btn btn-block" onclick="location.reload()">Try again</button>
+  </div>
   <div x-data="app()" x-cloak class="h-full">
     <!-- The feed stays rendered behind other screens; each other screen is rebuilt when its URL changes. -->
     <div x-show="route.name === 'feed'" x-data="feedPage()" class="flex h-full flex-col">
@@ -55,9 +58,6 @@
             <p x-show="!day.items.length" class="rounded-box bg-base-200 px-4 py-3 text-base-content/75">Nothing logged yet</p>
           </section>
         </template>
-        <div class="text-center">
-          <button class="btn btn-ghost btn-xs text-base-content/75" @click="reset()">Reset mock data</button>
-        </div>
       </main>
 
       <nav class="shrink-0 border-t border-base-300 bg-base-200 py-3">
@@ -75,6 +75,7 @@
               <span class="mb-1 block px-1 text-xs uppercase tracking-wide text-base-content/75" x-text="`Note · ${noteDay.label}`"></span>
               <textarea class="textarea w-full text-base" rows="3" x-model="noteDraft"></textarea>
             </label>
+            <div x-show="noteError" role="alert" class="alert alert-error py-2"><span x-text="noteError"></span></div>
             <div class="grid grid-cols-2 gap-2 pt-2">
               <button type="button" class="btn btn-ghost h-12" @click="$refs.noteDialog.close()">Cancel</button>
               <button class="btn btn-primary h-12">Save</button>
@@ -109,6 +110,7 @@
                     <button class="btn btn-lg" @click="create('bodyweight')">Reps (bodyweight)</button>
                     <button class="btn btn-lg" @click="create('timed')">Time</button>
                   </div>
+                  <div x-show="error" role="alert" class="alert alert-error mt-3 py-2"><span x-text="error"></span></div>
                 </div>
               </div>
 

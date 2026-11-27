@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
+import { loadData } from "../db.ts";
 import { expect, test } from "./fixtures.ts";
-import { arrive, box, db, go, image, ready } from "./helpers.ts";
+import { arrive, box, go, image, ready } from "./helpers.ts";
 
 const TRASH = /^(Remove set|Tap again to remove)$/;
 
@@ -63,7 +64,7 @@ test("save is disabled with no sets", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
 });
 
-test("added weight of zero saves as null", async ({ page }) => {
+test("added weight of zero saves as null", async ({ page, db }) => {
   await go(page, "/entries/new?exercise=5");
   const added = page.getByLabel("Set 1 added lb", { exact: true });
   await page.getByRole("button", { name: "+", exact: true }).nth(1).click();
@@ -72,7 +73,9 @@ test("added weight of zero saves as null", async ({ page }) => {
   await expect(added).toHaveValue("0");
   await page.getByRole("button", { name: "Save" }).click();
   await arrive(page, "/");
-  const pullup = (await db(page)).entries.filter((e) => e.exerciseId === 5).at(-1);
+  const pullup = loadData(db)
+    .entries.filter((e) => e.exerciseId === 5)
+    .at(-1);
   expect(pullup?.sets[0].weight).toBeNull();
 });
 
@@ -101,21 +104,21 @@ async function openEdit(page: Page, exerciseId: number) {
   return page.locator("dialog[open]");
 }
 
-test("edit name and note", async ({ page }) => {
+test("edit name and note", async ({ page, db }) => {
   const dialog = await openEdit(page, 8);
   await dialog.getByLabel("Name").fill("Rope Pushdown");
   await dialog.getByLabel("Note").fill("Rope attachment, high pulley");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("heading", { name: "Rope Pushdown" })).toBeVisible();
-  const exercise = (await db(page)).exercises.find((e) => e.id === 8);
+  const exercise = loadData(db).exercises.find((e) => e.id === 8);
   expect(exercise).toMatchObject({
     name: "Rope Pushdown",
     notes: "Rope attachment, high pulley",
   });
 });
 
-test("renaming to an existing name is blocked", async ({ page }) => {
+test("renaming to an existing name is blocked", async ({ page, db }) => {
   const dialog = await openEdit(page, 8);
   const name = dialog.getByLabel("Name");
   await name.fill("bicep curl");
@@ -124,7 +127,7 @@ test("renaming to an existing name is blocked", async ({ page }) => {
   expect(await name.evaluate((e: HTMLInputElement) => e.validationMessage)).toContain(
     "already exists",
   );
-  const exercise = (await db(page)).exercises.find((e) => e.id === 8);
+  const exercise = loadData(db).exercises.find((e) => e.id === 8);
   expect(exercise?.name).toBe("Tricep Pushdown");
 });
 
@@ -199,7 +202,7 @@ test("header taps", async ({ page }) => {
   await expect(dialog).not.toHaveAttribute("open", "");
 });
 
-test("negative added weight for assist", async ({ page }) => {
+test("negative added weight for assist", async ({ page, db }) => {
   await go(page, "/entries/new?exercise=10");
   await expect(page.locator("main:visible").getByText("−50×10", { exact: true })).toBeVisible();
   const added = page.getByLabel("Set 1 added lb", { exact: true });
@@ -211,7 +214,9 @@ test("negative added weight for assist", async ({ page }) => {
   await expect(
     page.locator("main section").first().getByText("−55×10", { exact: true }),
   ).toBeVisible();
-  const dip = (await db(page)).entries.filter((e) => e.exerciseId === 10).at(-1);
+  const dip = loadData(db)
+    .entries.filter((e) => e.exerciseId === 10)
+    .at(-1);
   expect(dip?.sets.map((s) => s.weight)).toEqual([-55, -50, -50]);
 });
 

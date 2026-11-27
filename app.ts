@@ -8,7 +8,7 @@ import { api } from "./api.ts";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 const PAGE = `${ROOT}templates/index.html`;
-const ALPINE = `${ROOT}node_modules/alpinejs/dist/cdn.min.js`;
+const ALPINE = `${ROOT}node_modules/alpinejs/dist/module.esm.min.js`;
 const STATIC_URL = /(?<=(?:src|href)=")\/static\/[^"]+/g;
 
 export function createApp(db: DatabaseSync) {

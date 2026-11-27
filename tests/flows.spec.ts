@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures.ts";
-import { arrive, go, setDate, todaySection } from "./helpers.ts";
+import { arrive, go, ready, setDate, todaySection } from "./helpers.ts";
 
 test("repeat last entry with an extra set", async ({ page }) => {
   await go(page, "/entries/new?exercise=1");
@@ -81,4 +81,38 @@ test("save always shows on a new form", async ({ page }) => {
     await go(page, path);
     await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
   }
+});
+
+test("saved records survive a reload", async ({ page }) => {
+  await go(page, "/weigh-ins/new");
+  await page.getByLabel("Weight").fill("181.4");
+  await page.getByRole("button", { name: "Save" }).click();
+  await arrive(page, "/");
+  await page.reload();
+  await ready(page);
+  await expect(todaySection(page)).toContainText("181.4 lb");
+});
+
+test.describe("when the server fails", () => {
+  test.use({ expectedErrors: [/status of 500/] });
+
+  const fail = { status: 500, json: { error: "Something went wrong" } };
+
+  test("a failed save shows a banner and keeps the form", async ({ page }) => {
+    await go(page, "/weigh-ins/new");
+    await page.route("**/api/weigh-ins", (route) => route.fulfill(fail));
+    await page.getByLabel("Weight").fill("181.4");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("alert")).toHaveText("Couldn't save. Something went wrong");
+    await expect(page.getByLabel("Weight")).toHaveValue("181.4");
+    await expect(page.getByRole("button", { name: "Save" })).toBeEnabled();
+    expect(new URL(page.url()).pathname).toBe("/weigh-ins/new");
+  });
+
+  test("the page says so when the data can't load", async ({ page }) => {
+    await page.route("**/api/data", (route) => route.fulfill(fail));
+    await page.goto("/");
+    await expect(page.getByRole("alert")).toHaveText("Couldn't load your data.");
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  });
 });

@@ -12,7 +12,7 @@ test("the app page is checked on every load", async () => {
 test("static files have fingerprinted URLs and are kept for a year", async () => {
   const page = await (await app.request("/")).text();
   const urls = page.match(/(?<=(?:src|href)=")\/static\/[^"]+/g) ?? [];
-  expect(urls).toHaveLength(5);
+  expect(urls).toHaveLength(4);
   for (const url of urls) {
     expect(url).toMatch(/\?v=[0-9a-f]{10}$/);
     const response = await app.request(url);

@@ -1,5 +1,6 @@
+import { loadData } from "../db.ts";
 import { expect, test } from "./fixtures.ts";
-import { arrive, dayHeading, db, go, isoDay, ready, setDate, todaySection } from "./helpers.ts";
+import { arrive, dayHeading, go, isoDay, ready, setDate, todaySection } from "./helpers.ts";
 
 test("weigh-in on a rest day is listed", async ({ page }) => {
   await go(page, "/");
@@ -15,7 +16,7 @@ test("entry note shows in feed", async ({ page }) => {
   await expect(page.locator("main section").nth(1).getByText("Left elbow felt off")).toBeVisible();
 });
 
-test("day note add, edit, and clear", async ({ page }) => {
+test("day note add, edit, and clear", async ({ page, db }) => {
   await go(page, "/");
   const dialog = page.getByRole("dialog", { name: "Day note" });
   await page.getByRole("heading", { name: "Today" }).click();
@@ -26,7 +27,7 @@ test("day note add, edit, and clear", async ({ page }) => {
   const today = page.locator("main section").first();
   await expect(today.getByText("Sick, low energy")).toBeVisible();
   const day = isoDay(0);
-  expect((await db(page)).dayNotes[day]).toBe("Sick, low energy");
+  expect(loadData(db).dayNotes[day]).toBe("Sick, low energy");
 
   await page.reload();
   await ready(page);
@@ -35,7 +36,7 @@ test("day note add, edit, and clear", async ({ page }) => {
   await dialog.getByRole("textbox").fill("");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(today.getByText("Sick, low energy")).toHaveCount(0);
-  expect((await db(page)).dayNotes).not.toHaveProperty(day);
+  expect(loadData(db).dayNotes).not.toHaveProperty(day);
 });
 
 test("cancel discards day note", async ({ page }) => {

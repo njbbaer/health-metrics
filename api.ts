@@ -32,6 +32,12 @@ import {
 export function api(db: DatabaseSync) {
   const api = new Hono();
 
+  // Browsers may otherwise answer a request from their cache, such as on back and forward.
+  api.use(async (c, next) => {
+    await next();
+    c.header("Cache-Control", "no-store");
+  });
+
   api.get("/data", (c) => c.json(loadData(db)));
 
   api.post("/exercises", async (c) => {

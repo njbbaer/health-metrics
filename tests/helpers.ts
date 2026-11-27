@@ -1,13 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
-type MockDb = {
-  exercises: { id: number; name: string; notes: string }[];
-  entries: { exerciseId: number; sets: { weight: number | null }[] }[];
-  dayNotes: Record<string, string>;
-};
-
 export async function ready(page: Page) {
-  await page.waitForFunction("window.Alpine && !document.querySelector('[x-cloak]')");
+  await page.waitForFunction("!document.querySelector('[x-cloak]')");
 }
 
 export async function go(page: Page, path: string) {
@@ -21,11 +15,6 @@ export async function arrive(page: Page, path: string | RegExp) {
     const here = url.pathname + url.search;
     return typeof path === "string" ? here === path : path.test(here);
   });
-}
-
-export async function db(page: Page): Promise<MockDb> {
-  const json = await page.evaluate(() => localStorage.getItem("health-metrics-mock-v2"));
-  return JSON.parse(json ?? "null");
 }
 
 export async function setDate(page: Page, daysAgo: number) {

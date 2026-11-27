@@ -1,26 +1,26 @@
 // Alpine components for the app's screens.
 
+import Alpine from "./alpine.js";
+import { ApiError, problem, request } from "./api.js";
 import {
   agoLabel,
   cardioParts,
   dayLabel,
   daysAgo,
+  getData,
   isBefore,
   isoDay,
   lastBefore,
-  loadDb,
+  loadData,
   MACHINES,
   newest,
-  nextId,
   num,
   pick,
-  resetDb,
   sameData,
-  saveDb,
   setParts,
   weighInParts,
 } from "./data.js";
-import { deleteImage, getImage, putImage, resetImages } from "./images.js";
+import { deleteImage, getImage, putImage } from "./images.js";
 import {
   FEED,
   goBack,
@@ -32,9 +32,6 @@ import {
   returnToFeed,
   saveScroll,
 } from "./router.js";
-
-// Stands in for a save's round trip to the server.
-const SAVE_DELAY_MS = 150;
 
 // Icons are only shown small, so they're stored at most this many pixels on a side.
 const ICON_SIZE = 256;
@@ -55,7 +52,7 @@ async function shrinkImage(blob, size) {
 
 // Icon URLs by exercise ID, loaded once when the app opens.
 async function loadIcons() {
-  const ids = loadDb().exercises.map((e) => e.id);
+  const ids = getData().exercises.map((e) => e.id);
   const blobs = await Promise.all(ids.map((id) => getImage(id, "icon")));
   ids.forEach((id, i) => {
     if (blobs[i]) Alpine.store("icons")[id] = URL.createObjectURL(blobs[i]);
@@ -68,7 +65,7 @@ const RECORDS = { entry: "entries", cardio: "cardio", weighIn: "weighIns" };
 // True when a screen's record or exercise doesn't exist, e.g. an entry deleted before going
 // forward to it.
 function isMissing(route) {
-  const db = loadDb();
+  const db = getData();
   const has = (list, id) => list.some((x) => x.id === id);
   if (route.id) return !has(db[RECORDS[route.name]], route.id);
   return route.name === "entry" && !has(db.exercises, Number(route.query.exercise));
@@ -134,32 +131,32 @@ function feedPage() {
     // The day whose note the dialog edits.
     noteDay: { day: "", label: "" },
     noteDraft: "",
+    noteError: "",
     get days() {
-      return feedDays(loadDb());
+      return feedDays(getData());
     },
     openNote(day) {
       this.noteDay = day;
       this.noteDraft = day.note;
+      this.noteError = "";
       this.$refs.noteDialog.showModal();
     },
-    saveNote() {
-      const db = loadDb();
-      const note = this.noteDraft.trim();
-      if (note) db.dayNotes[this.noteDay.day] = note;
-      else delete db.dayNotes[this.noteDay.day];
-      saveDb(db);
-      this.$refs.noteDialog.close();
-    },
-    async reset() {
-      resetDb();
-      await resetImages();
-      location.reload();
+    async saveNote() {
+      const { day } = this.noteDay;
+      try {
+        const { notes } = await request("PUT", `/api/days/${day}/note`, { notes: this.noteDraft });
+        if (notes) getData().dayNotes[day] = notes;
+        else delete getData().dayNotes[day];
+        this.$refs.noteDialog.close();
+      } catch (error) {
+        this.noteError = `Couldn't save the note. ${problem(error)}`;
+      }
     },
   };
 }
 
 function pickerPage() {
-  const db = loadDb();
+  const db = getData();
   const lastDone = {};
   for (const e of db.entries) {
     const cur = lastDone[e.exerciseId];
@@ -185,6 +182,7 @@ function pickerPage() {
   return {
     q: "",
     choosingKind: false,
+    error: "",
     exercises,
     get query() {
       return this.q.trim();
@@ -197,12 +195,18 @@ function pickerPage() {
       const q = this.query.toLowerCase();
       return q !== "" && !this.exercises.some((e) => e.name.toLowerCase() === q);
     },
-    create(kind) {
-      const db = loadDb();
-      const id = nextId(db);
-      db.exercises.push({ id, name: this.query, kind, notes: "" });
-      saveDb(db);
-      navigation.navigate(`/entries/new?exercise=${id}`);
+    async create(kind) {
+      try {
+        const exercise = await request("POST", "/api/exercises", {
+          name: this.query,
+          kind,
+          notes: "",
+        });
+        getData().exercises.push(exercise);
+        navigation.navigate(`/entries/new?exercise=${exercise.id}`);
+      } catch (error) {
+        this.error = `Couldn't create the exercise. ${problem(error)}`;
+      }
     },
   };
 }
@@ -280,27 +284,37 @@ function formPage({ record, collection, path, keep }, screen) {
       target[field.key] = field.signed ? next : Math.max(0, next);
       this.touch();
     },
-    save() {
+    async save() {
       this.saving = true;
-      setTimeout(() => {
-        const db = loadDb();
-        if (record) Object.assign(record, this.values());
-        else db[collection].push({ id: nextId(db), ...this.values() });
-        saveDb(db);
+      this.error = "";
+      try {
+        const saved = record
+          ? await request("PUT", `/api${path}/${record.id}`, this.values())
+          : await request("POST", `/api${path}`, this.values());
+        if (record) Object.assign(record, saved);
+        else getData()[collection].push(saved);
         this.done = true;
         returnToFeed();
-      }, SAVE_DELAY_MS);
+      } catch (error) {
+        this.error = `Couldn't save. ${problem(error)}`;
+        this.saving = false;
+      }
     },
-    remove() {
+    async remove() {
       if (this.armed !== "delete") {
         this.armed = "delete";
         return;
       }
-      const db = loadDb();
-      db[collection] = db[collection].filter((x) => x.id !== record.id);
-      saveDb(db);
-      this.done = true;
-      returnToFeed();
+      try {
+        await request("DELETE", `/api${path}/${record.id}`);
+        const db = getData();
+        db[collection] = db[collection].filter((x) => x.id !== record.id);
+        this.done = true;
+        returnToFeed();
+      } catch (error) {
+        this.armed = null;
+        this.error = `Couldn't delete. ${problem(error)}`;
+      }
     },
   };
   return Object.defineProperties(base, Object.getOwnPropertyDescriptors(screen));
@@ -340,7 +354,7 @@ function emptySet() {
 }
 
 function exercisePage(route) {
-  const db = loadDb();
+  const db = getData();
   const record = route.id ? db.entries.find((e) => e.id === route.id) : null;
   const exercise = db.exercises.find(
     (e) => e.id === (record ? record.exerciseId : Number(route.query.exercise)),
@@ -456,17 +470,25 @@ function exercisePage(route) {
         }
         this.editSaving = true;
         try {
+          const saved = await request("PUT", `/api/exercises/${exercise.id}`, {
+            name,
+            notes: this.draft.notes,
+          });
           for (const kind of ["icon", "photo"]) {
             if (this.draft[kind] === null) await deleteImage(exercise.id, kind);
             else if (this.draft[kind]) await putImage(exercise.id, kind, this.draft[kind]);
           }
-          Object.assign(exercise, { name, notes: this.draft.notes.trim() });
-          saveDb(db);
+          Object.assign(exercise, saved);
           if (this.draft.icon === null) delete Alpine.store("icons")[exercise.id];
           else if (this.draft.icon) Alpine.store("icons")[exercise.id] = this.draft.iconUrl;
           this.$refs.editDialog.close();
-        } catch {
-          this.editError = "Couldn't save the exercise.";
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 409) {
+            this.$refs.nameInput.setCustomValidity("An exercise with that name already exists.");
+            this.$refs.nameInput.reportValidity();
+          } else {
+            this.editError = `Couldn't save the exercise. ${problem(error)}`;
+          }
         } finally {
           this.editSaving = false;
         }
@@ -493,7 +515,7 @@ const CARDIO_FIELDS = {
 };
 
 function cardioPage(route) {
-  const db = loadDb();
+  const db = getData();
   const record = route.id ? db.cardio.find((c) => c.id === route.id) : null;
 
   return formPage(
@@ -549,7 +571,7 @@ function cardioPage(route) {
 const WEIGHT_FIELD = { key: "weight", label: "lb", step: 0.2 };
 
 function weighInPage(route) {
-  const db = loadDb();
+  const db = getData();
   const record = route.id ? db.weighIns.find((w) => w.id === route.id) : null;
 
   return formPage(
@@ -623,12 +645,20 @@ function app() {
   };
 }
 
-document.addEventListener("alpine:init", () => {
-  Alpine.store("icons", {});
-  Alpine.data("app", app);
-  Alpine.data("feedPage", feedPage);
-  Alpine.data("pickerPage", pickerPage);
-  Alpine.data("exercisePage", exercisePage);
-  Alpine.data("cardioPage", cardioPage);
-  Alpine.data("weighInPage", weighInPage);
-});
+Alpine.store("icons", {});
+Alpine.data("app", app);
+Alpine.data("feedPage", feedPage);
+Alpine.data("pickerPage", pickerPage);
+Alpine.data("exercisePage", exercisePage);
+Alpine.data("cardioPage", cardioPage);
+Alpine.data("weighInPage", weighInPage);
+
+// Alpine starts once the data has loaded, so every screen is built with it.
+if (
+  await loadData().then(
+    () => true,
+    () => false,
+  )
+)
+  Alpine.start();
+else document.getElementById("load-error").hidden = false;

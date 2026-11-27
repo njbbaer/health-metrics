@@ -195,7 +195,7 @@ CREATE TABLE day_notes (
   - Joins a new `cloudflared_health_metrics_bridge` network and publishes no ports.
   - Runs as user `1000:1000` and stores its data in `/var/lib/health-metrics`.
   - Uses a Watchtower scope like simulacra's, so new images deploy on their own.
-- **Cloudflare:** a tunnel route sends `health-metrics.njbbaer.com` to the container, behind an Access app with the existing 30-day session.
+- **Cloudflare:** a tunnel route sends `health-metrics.njbbaer.com` to the container. The existing `*.njbbaer.com` Access app, with its 30-day session, covers it.
 - **Backups:** borgmatic already backs up `/var/lib`, which includes the database.
 
 ## Analysis access

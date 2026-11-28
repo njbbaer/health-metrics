@@ -68,13 +68,15 @@ const EXERCISE = `SELECT id, name, kind, coalesce(notes, '') AS notes,
   (SELECT created_at FROM exercise_images WHERE exercise_id = exercises.id AND kind = 'icon') AS icon,
   (SELECT created_at FROM exercise_images WHERE exercise_id = exercises.id AND kind = 'photo') AS photo
   FROM exercises`;
-const ENTRY =
-  "SELECT id, exercise_id AS exerciseId, day, coalesce(notes, '') AS notes FROM entries";
+const ENTRY = `SELECT id, exercise_id AS exerciseId, day, coalesce(notes, '') AS notes,
+  created_at AS createdAt FROM entries`;
 const SET =
   "SELECT entry_id AS entryId, weight_lb AS weight, reps, duration_s AS duration FROM sets";
 const CARDIO = `SELECT id, machine, day, duration_s AS duration, level, steps, distance_mi AS distance,
-  speed_mph AS speed, incline_pct AS incline, coalesce(notes, '') AS notes FROM cardio`;
-const WEIGH_IN = "SELECT id, day, weight_lb AS weight, coalesce(notes, '') AS notes FROM weigh_ins";
+  speed_mph AS speed, incline_pct AS incline, coalesce(notes, '') AS notes, created_at AS createdAt
+  FROM cardio`;
+const WEIGH_IN = `SELECT id, day, weight_lb AS weight, coalesce(notes, '') AS notes,
+  created_at AS createdAt FROM weigh_ins`;
 
 export function loadData(db: DatabaseSync): Data {
   const sets = db.prepare(`${SET} ORDER BY entry_id, position`).all() as (EntrySet & {

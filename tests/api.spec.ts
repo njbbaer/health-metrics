@@ -134,7 +134,7 @@ test("entries are replaced and deleted", async () => {
   const replacement = { exerciseId: exercise.id, day, notes: "Lighter", sets: [set(25, 12)] };
   expect(await send("PUT", `/api/entries/${created.id}`, replacement)).toEqual({
     status: 200,
-    body: { id: created.id, ...replacement },
+    body: { ...created, ...replacement },
   });
   expect(await send("DELETE", `/api/entries/${created.id}`)).toEqual({ status: 204, body: null });
   expect((await send("GET", "/api/data")).body.entries).toEqual([]);
@@ -169,7 +169,7 @@ test("cardio fields must match the machine", async () => {
   expect((await send("POST", "/api/cardio", { ...stairs, duration: 0 })).status).toBe(400);
   expect(await send("PUT", `/api/cardio/${created.id}`, treadmill)).toEqual({
     status: 200,
-    body: { id: created.id, ...treadmill },
+    body: { ...created, ...treadmill },
   });
 });
 
@@ -190,11 +190,13 @@ test("the data load returns every record", async () => {
   await entry([set(30, 10)]);
   await send("POST", "/api/weigh-ins", { day, weight: 182.4, notes: "", ignored: true });
   const { body } = await send("GET", "/api/data");
+  // A fixed-width timestamp, so comparing them as strings orders them by time.
+  const createdAt = expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
   expect(body).toEqual({
     exercises: [exercise],
-    entries: [{ id: 1, exerciseId: exercise.id, day, notes: "", sets: [set(30, 10)] }],
+    entries: [{ id: 1, exerciseId: exercise.id, day, notes: "", sets: [set(30, 10)], createdAt }],
     cardio: [],
-    weighIns: [{ id: 1, day, weight: 182.4, notes: "" }],
+    weighIns: [{ id: 1, day, weight: 182.4, notes: "", createdAt }],
     dayNotes: {},
   });
 });

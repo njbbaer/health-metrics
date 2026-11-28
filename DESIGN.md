@@ -8,7 +8,7 @@ A personal web app for logging workouts and body weight from my phone at the gym
 
 The home screen is a list of days, newest first. Today is always at the top, even when nothing has been logged yet. Below it are all earlier days with anything logged.
 
-- Each day lists its exercises in the order they were done, one row each with the name above its values, each value in a small pill (e.g. **Lat Pulldown** / `150×10` `150×9` `150×8` `130×8`), followed by cardio and the weigh-in. Tapping a line opens it for editing.
+- Each day lists its exercises, cardio, and weigh-in together, most recently logged first, one row each with the name above its values, each value in a small pill (e.g. **Lat Pulldown** / `150×10` `150×9` `150×8` `130×8`). Tapping a line opens it for editing.
 - Each row starts with its icon, as in the picker. Cardio and weigh-in rows use fixed line icons for the treadmill, stairstepper, and scale, in the same style as the placeholder dumbbell. Line icons are drawn at the secondary brightness.
 - A row with a note shows it on one line under the pills, cut off if it's too long.
 - **Day note:** tapping a day's heading opens a sheet for a note about the whole day ("sick", "deload week", "hotel gym"), mostly as context for Claude. A small pencil beside the heading marks where to tap until the day has a note, which then shows under the heading. Saving it empty removes it.

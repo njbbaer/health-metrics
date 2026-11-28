@@ -43,6 +43,20 @@ test("log cardio and a weigh-in", async ({ page }) => {
   await expect(today).toContainText("181.8 lb");
 });
 
+test("each day lists what was logged last first", async ({ page }) => {
+  for (const path of ["/entries/new?exercise=1", "/weigh-ins/new", "/entries/new?exercise=3"]) {
+    await go(page, path);
+    await page.getByRole("button", { name: "Save" }).click();
+    await arrive(page, "/");
+  }
+  const items = todaySection(page).getByRole("link");
+  const titles = ["Seated Cable Row", "Weigh-in", "Lat Pulldown"];
+  await expect(items).toContainText(titles);
+  await page.reload();
+  await ready(page);
+  await expect(items).toContainText(titles);
+});
+
 test("delete an entry", async ({ page }) => {
   await go(page, "/");
   const day = page.locator("main section").nth(1);

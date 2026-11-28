@@ -67,6 +67,8 @@ export type WeighInInput = z.infer<typeof weighInInput>;
 export type ImageKind = "icon" | "photo";
 // An exercise's icon and photo are the URLs they're served at, or null.
 export type Exercise = ExerciseInput & { id: number } & Record<ImageKind, string | null>;
-export type Entry = EntryInput & { id: number };
-export type Cardio = CardioInput & { id: number };
-export type WeighIn = WeighInInput & { id: number };
+// createdAt is when a record was first saved, as an ISO timestamp.
+type Logged = { id: number; createdAt: string };
+export type Entry = EntryInput & Logged;
+export type Cardio = CardioInput & Logged;
+export type WeighIn = WeighInInput & Logged;

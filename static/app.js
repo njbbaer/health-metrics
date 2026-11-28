@@ -68,13 +68,12 @@ function feedDays(db) {
     if (!byDay.has(day)) byDay.set(day, []);
     return byDay.get(day);
   };
-  const logged = (list) => [...list].sort((a, b) => a.id - b.id);
 
-  // Each day lists its exercises, then cardio, then the weigh-in, each in the order logged.
-  for (const e of logged(db.entries)) {
+  for (const e of db.entries) {
     const ex = exById[e.exerciseId];
     itemsFor(e.day).push({
       key: `e${e.id}`,
+      createdAt: e.createdAt,
       href: `/entries/${e.id}`,
       icon: ex.icon,
       glyph: "dumbbell",
@@ -83,9 +82,10 @@ function feedDays(db) {
       note: e.notes,
     });
   }
-  for (const c of logged(db.cardio)) {
+  for (const c of db.cardio) {
     itemsFor(c.day).push({
       key: `c${c.id}`,
+      createdAt: c.createdAt,
       href: `/cardio/${c.id}`,
       glyph: c.machine,
       title: MACHINES[c.machine],
@@ -93,9 +93,10 @@ function feedDays(db) {
       note: c.notes,
     });
   }
-  for (const w of logged(db.weighIns)) {
+  for (const w of db.weighIns) {
     itemsFor(w.day).push({
       key: `w${w.id}`,
+      createdAt: w.createdAt,
       href: `/weigh-ins/${w.id}`,
       glyph: "weigh-in",
       title: "Weigh-in",
@@ -112,7 +113,8 @@ function feedDays(db) {
       day,
       label: dayLabel(day),
       note: db.dayNotes[day] ?? "",
-      items: byDay.get(day),
+      // The most recently logged comes first.
+      items: byDay.get(day).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     }));
 }
 

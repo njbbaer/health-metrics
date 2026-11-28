@@ -241,7 +241,7 @@
                       <button type="button" class="btn btn-neutral" @click="$refs.iconInput.click()" x-text="draft.iconUrl ? 'Replace' : 'Choose icon'"></button>
                       <button type="button" x-show="draft.iconUrl" class="btn btn-ghost text-error" @click="removeImage('icon')">Remove</button>
                     </div>
-                    <input type="file" accept="image/*" x-ref="iconInput" class="hidden" @change="iconChosen($event)">
+                    <input type="file" accept="image/*" x-ref="iconInput" class="hidden" @change="imageChosen($event, 'icon')">
                   </div>
                   <div>
                     <div class="mb-1 px-1 text-xs uppercase tracking-wide text-base-content/75">Photo</div>
@@ -250,13 +250,13 @@
                       <button type="button" class="btn btn-neutral" @click="$refs.photoInput.click()" x-text="draft.photoUrl ? 'Retake' : 'Take photo'"></button>
                       <button type="button" x-show="draft.photoUrl" class="btn btn-ghost text-error" @click="removeImage('photo')">Remove</button>
                     </div>
-                    <input type="file" accept="image/*" capture="environment" x-ref="photoInput" class="hidden" @change="photoChosen($event)">
+                    <input type="file" accept="image/*" capture="environment" x-ref="photoInput" class="hidden" @change="imageChosen($event, 'photo')">
                   </div>
                   <div x-show="editError" role="alert" class="alert alert-error py-2"><span x-text="editError"></span></div>
                   <div class="grid grid-cols-2 gap-2 pt-2">
                     <button type="button" class="btn btn-ghost h-12" @click="$refs.editDialog.close()">Cancel</button>
-                    <button class="btn btn-primary h-12" :disabled="editSaving">
-                      <span x-show="editSaving" class="loading loading-spinner"></span>
+                    <button class="btn btn-primary h-12" :disabled="editBusy">
+                      <span x-show="editBusy" class="loading loading-spinner"></span>
                       Save
                     </button>
                   </div>

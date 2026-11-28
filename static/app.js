@@ -32,10 +32,11 @@ import {
   saveScroll,
 } from "./router.js";
 
-// Icons are only shown small, so they're stored at most this many pixels on a side.
-const ICON_SIZE = 256;
+// How each kind of image is shrunk before it's uploaded. Icons are only shown small. Claude
+// scales a 4:3 photo down to 2212 px on its long side, so a photo needs no more.
+const SHRINK = { icon: { size: 256, quality: 0.9 }, photo: { size: 2212, quality: 0.8 } };
 
-async function shrinkImage(blob, size) {
+async function shrinkImage(blob, { size, quality }) {
   const bitmap = await createImageBitmap(blob);
   const scale = Math.min(1, size / Math.max(bitmap.width, bitmap.height));
   const canvas = new OffscreenCanvas(
@@ -46,7 +47,7 @@ async function shrinkImage(blob, size) {
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  return canvas.convertToBlob({ type: "image/webp", quality: 0.9 });
+  return canvas.convertToBlob({ type: "image/webp", quality });
 }
 
 // The db list each form screen's records live in.
@@ -363,7 +364,7 @@ function exercisePage(route) {
       },
       // The exercise dialog's edits. An image is undefined when unchanged and null when removed.
       draft: { name: "", notes: "" },
-      editSaving: false,
+      editBusy: false,
       editError: "",
 
       restore(kept) {
@@ -427,19 +428,21 @@ function exercisePage(route) {
         // showModal focuses the name field, which would open the keyboard.
         this.$refs.editDialog.focus();
       },
-      async iconChosen(event) {
+      async imageChosen(event, kind) {
         const file = event.target.files[0];
         event.target.value = "";
         if (!file) return;
-        this.draft.icon = await shrinkImage(file, ICON_SIZE);
-        this.draft.iconUrl = URL.createObjectURL(this.draft.icon);
-      },
-      photoChosen(event) {
-        const file = event.target.files[0];
-        event.target.value = "";
-        if (!file) return;
-        this.draft.photo = file;
-        this.draft.photoUrl = URL.createObjectURL(file);
+        // Save waits while the image is shrunk, so it can't save without it.
+        this.editBusy = true;
+        this.editError = "";
+        try {
+          this.draft[kind] = await shrinkImage(file, SHRINK[kind]);
+          this.draft[`${kind}Url`] = URL.createObjectURL(this.draft[kind]);
+        } catch {
+          this.editError = "Couldn't read that image.";
+        } finally {
+          this.editBusy = false;
+        }
       },
       removeImage(kind) {
         this.draft[kind] = null;
@@ -457,7 +460,7 @@ function exercisePage(route) {
           this.$refs.nameInput.reportValidity();
           return;
         }
-        this.editSaving = true;
+        this.editBusy = true;
         try {
           // The name goes first, so a duplicate is caught before any image uploads.
           let saved = await request("PUT", `/api/exercises/${exercise.id}`, {
@@ -483,7 +486,7 @@ function exercisePage(route) {
             this.editError = `Couldn't save the exercise. ${problem(error)}`;
           }
         } finally {
-          this.editSaving = false;
+          this.editBusy = false;
         }
       },
     },

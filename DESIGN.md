@@ -41,7 +41,7 @@ A sheet from the bottom of the screen for the exercise itself, separate from the
 - **Name:** renaming to another exercise's name shows "An exercise with that name already exists."
 - **Note:** details about the exercise, mostly as context for Claude ("rope attachment, high pulley").
 - **Icon:** chosen from the phone's gallery, e.g. one made with an image generator. It's shrunk to 256 px on its longest side, since it's only shown small. Exercises without one show a placeholder.
-- **Photo:** taken with the rear camera, for Claude to identify the machine. It's only shown here.
+- **Photo:** taken with the rear camera, for Claude to identify the machine. It's shrunk to 2212 px on its longest side, the most Claude sees of a 4:3 photo. It's only shown here.
 - **Save** applies everything at once. **Cancel** or tapping outside discards the changes.
 
 ### Cardio
@@ -79,7 +79,7 @@ The app is a single page. The server answers every app URL with the same page, a
 - **Data:** on open, the app loads all exercises, entries, cardio sessions, weigh-ins, and day notes in one request and keeps them in memory, so switching screens never waits on the network. Screens update when the data changes. If it can't load, the page says so and offers to try again.
 - **Signing in again:** Cloudflare Access ends the session every 30 days. Opening the app after that goes through the sign-in page like any page load. In an app left open past then, a save fails with the usual banner, and reloading signs in again.
 - **Saving:** saves and deletes go to the JSON API. A save responds with the saved record, which the app puts in its copy of the data before going back to the feed. A duplicate exercise name is rejected with a 409.
-- **Images:** the dialog uploads an icon or photo to the API when you tap Save. The browser shrinks an icon to 256 px before uploading it. Uploads must be images of at most 20 MB.
+- **Images:** the dialog uploads an icon or photo to the API when you tap Save. The browser shrinks icons and photos and saves them as WebP before uploading, and Save waits until that's done. Uploads must be images of at most 20 MB.
 
 The API, under `/api`:
 
@@ -105,7 +105,7 @@ The schema is in `migrations/`. Every table is `STRICT`, so SQLite rejects value
   - `bodyweight`: reps, plus optional added weight.
   - `timed`: duration, plus optional added weight.
 - **Added weight:** for bodyweight and timed exercises, `weight_lb` holds the added weight and is NULL when there is none, including when it's stepped down to 0. It goes below zero for an assisted machine, where −50 means 50 lb of assist, and pills show it as `−50×10`. Bodyweight plus `weight_lb` is the load moved. Dumbbell weights are for a single dumbbell. Machine weights are the number on the stack. Reps on one-sided exercises are per side.
-- **Images:** each exercise has at most one photo and one icon. The photo is stored exactly as the camera produced it; the icon is shrunk to 256 px. They live in their own table so queries over `exercises` never pull image data. The app serves an image with a long cache lifetime and its `created_at` in the URL, so it downloads once and a replacement shows right away.
+- **Images:** each exercise has at most one photo and one icon. Both are WebP: the photo at most 2212 px on its longest side, and the icon 256 px. They live in their own table so queries over `exercises` never pull image data. The app serves an image with a long cache lifetime and its `created_at` in the URL, so it downloads once and a replacement shows right away.
 - **Notes:** exercise notes describe the exercise itself, mostly for Claude. Entry notes describe one session, and day notes the whole day.
 - **Entries:** an entry is one exercise done on one day. Picking the same exercise again later that day starts a second entry. Saving an entry replaces all of its sets.
 - **Stairstepper:** records duration, level, and steps. If the level changes during a session, record the level used for most of it.

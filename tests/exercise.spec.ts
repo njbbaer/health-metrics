@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { loadData } from "../db.ts";
+import { getImage, loadData } from "../db.ts";
 import { expect, test } from "./fixtures.ts";
 import { arrive, box, go, image, ready } from "./helpers.ts";
 
@@ -159,16 +159,25 @@ test("icon is shrunk and shown in the picker", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("photo add and remove", async ({ page }) => {
+test("photo is shrunk, kept, and removed", async ({ page, db }) => {
   const dialog = await openEdit(page, 1);
-  const photo = await image(page, "machine.jpg", 600, 800, "image/jpeg");
+  const photo = await image(page, "machine.jpg", 3000, 4000, "image/jpeg");
   await dialog.locator("input[capture]").setInputFiles(photo);
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
+  expect(getImage(db, 1, "photo")?.contentType).toBe("image/webp");
   await page.reload();
   await ready(page);
   await page.getByRole("button", { name: "Edit exercise" }).click();
   await expect(dialog.getByRole("button", { name: "Retake" })).toBeVisible();
+  const size = await dialog
+    .locator("img")
+    .last()
+    .evaluate(async (img: HTMLImageElement) => {
+      await img.decode();
+      return [img.naturalWidth, img.naturalHeight];
+    });
+  expect(size).toEqual([1659, 2212]);
   await dialog.getByRole("button", { name: "Remove" }).last().click();
   await dialog.getByRole("button", { name: "Save" }).click();
   await page.getByRole("button", { name: "Edit exercise" }).click();

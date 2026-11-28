@@ -19,7 +19,7 @@
   },
   "scripts": {
     "prepare": "git config core.hooksPath .githooks",
-    "dev": "npm run css -- --watch=always & node --watch server.ts",
+    "dev": "npm run css -- --watch=always & node --watch dev.ts",
     "start": "node server.ts",
     "css": "tailwindcss --input css/app.css --output static/app.css --minify",
     "test": "playwright test",

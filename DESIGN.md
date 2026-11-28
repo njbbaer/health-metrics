@@ -123,6 +123,7 @@ The schema is in `migrations/`. Every table is `STRICT`, so SQLite rejects value
 - **Brightness:** text and icons use two levels: full brightness for main content, and 75% for everything secondary (dates, labels, notes, icons, set numbers, empty states, and quiet buttons like + Note and the trash buttons).
 - **Layout:** each screen is a full-height column: the header, a scrolling middle, and the bottom bar. The page itself never scrolls, so Chrome's toolbars stay put and the bottom bar doesn't move. The page doesn't opt into edge-to-edge (`viewport-fit=cover`).
 - **Home-screen install:** a web app manifest with `display: standalone`, linked with `crossorigin="use-credentials"`. Without that attribute, Cloudflare Access blocks the manifest and Android only adds a plain bookmark.
+- **Dev:** `npm run dev` runs `dev.ts`, which serves the app from `dev.db`, a snapshot of production's database pulled over ssh on first run. A banner at the top says so, and its Reset button pulls a fresh snapshot. Production is opened read-only for the snapshot.
 - **Tooling:** Biome formats and lints the code, and TypeScript's checker checks types. `npm run lint` runs both, and a git hook in `.githooks/` checks them before each commit.
 - **Tests:** Playwright's test runner covers the screens: pre-fill, Last time, validation, saving, and navigation. Each browser test starts in a fresh browser context, and the tests run in parallel, each worker with its own copy of the server.
 

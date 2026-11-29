@@ -13,8 +13,30 @@ test("repeat last entry with an extra set", async ({ page }) => {
   await expect(today.getByText("130×8", { exact: true })).toHaveCount(2);
 });
 
+test("add lists everything by when it was last done, and search covers it all", async ({
+  page,
+}) => {
+  await go(page, "/");
+  await page.getByRole("link", { name: "Add" }).click();
+  await arrive(page, "/new");
+  const names = await page.locator("main:visible .list-row .list-col-grow").allTextContents();
+  // The treadmill was 9 days ago, and everything else more recently. Leg Press was 4 days ago.
+  expect(names.at(-1)).toBe("Treadmill");
+  expect(names.indexOf("Stairstepper")).toBeLessThan(names.indexOf("Leg Press"));
+  expect(names.indexOf("Weigh-in")).toBeLessThan(names.indexOf("Leg Press"));
+  const search = page.getByPlaceholder("Search or create");
+  await search.fill("TREADMILL");
+  await expect(page.locator("main:visible .list-row:visible")).toHaveText(["Treadmill 9d ago"]);
+  await expect(page.getByRole("button", { name: /^Create/ })).toBeHidden();
+  await search.fill("");
+  await page.getByRole("link", { name: "Treadmill" }).click();
+  await arrive(page, "/cardio/new?machine=treadmill");
+  await expect(page.getByRole("heading", { name: "Treadmill" })).toBeVisible();
+  await expect(page.getByLabel("Interval 1 mph")).toHaveValue("3.3");
+});
+
 test("create an exercise and log it", async ({ page }) => {
-  await go(page, "/exercises");
+  await go(page, "/new");
   await page.getByPlaceholder("Search or create").fill("Hip Thrust");
   await page.getByRole("button", { name: "Create" }).click();
   await page.getByRole("button", { name: "Weight and reps" }).click();
@@ -30,7 +52,7 @@ test("create an exercise and log it", async ({ page }) => {
 });
 
 test("log cardio and a weigh-in", async ({ page }) => {
-  await go(page, "/cardio/new");
+  await go(page, "/cardio/new?machine=stairstepper");
   await page.getByRole("button", { name: "Save" }).click();
   await arrive(page, "/");
   await go(page, "/weigh-ins/new");
@@ -90,7 +112,11 @@ test("save shows only when an existing entry changes", async ({ page }) => {
 });
 
 test("save always shows on a new form", async ({ page }) => {
-  for (const path of ["/entries/new?exercise=1", "/cardio/new", "/weigh-ins/new"]) {
+  for (const path of [
+    "/entries/new?exercise=1",
+    "/cardio/new?machine=treadmill",
+    "/weigh-ins/new",
+  ]) {
     await go(page, path);
     await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
   }

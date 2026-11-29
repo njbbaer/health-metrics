@@ -53,13 +53,15 @@ async function shrinkImage(blob, { size, quality }) {
 // The db list each form screen's records live in.
 const RECORDS = { entry: "entries", cardio: "cardio", weighIn: "weighIns" };
 
-// True when a screen's record or exercise doesn't exist, e.g. an entry deleted before going
-// forward to it.
+// True when a screen's record, exercise, or machine doesn't exist, e.g. an entry deleted before
+// going forward to it.
 function isMissing(route) {
   const db = getData();
   const has = (list, id) => list.some((x) => x.id === id);
   if (route.id) return !has(db[RECORDS[route.name]], route.id);
-  return route.name === "entry" && !has(db.exercises, Number(route.query.exercise));
+  if (route.name === "entry") return !has(db.exercises, Number(route.query.exercise));
+  if (route.name === "cardio") return !Object.hasOwn(MACHINES, route.query.machine);
+  return false;
 }
 
 function feedDays(db) {
@@ -148,6 +150,15 @@ function feedPage() {
   };
 }
 
+// When something was last done, how long ago that was, and whether it was today.
+function recency(last) {
+  return {
+    last,
+    label: last ? agoLabel(last.day) : "New",
+    doneToday: last ? daysAgo(last.day) === 0 : false,
+  };
+}
+
 function pickerPage() {
   const db = getData();
   const lastDone = {};
@@ -155,38 +166,56 @@ function pickerPage() {
     const cur = lastDone[e.exerciseId];
     if (!cur || isBefore(cur, e)) lastDone[e.exerciseId] = e;
   }
-  const exercises = db.exercises
-    .map((ex) => {
-      const last = lastDone[ex.id];
-      return {
-        ...ex,
-        last,
-        label: last ? agoLabel(last.day) : "New",
-        doneToday: last ? daysAgo(last.day) === 0 : false,
-      };
-    })
-    .sort((a, b) => {
-      if (a.last && b.last) return isBefore(a.last, b.last) ? 1 : -1;
-      if (a.last) return -1;
-      if (b.last) return 1;
-      return a.name.localeCompare(b.name);
-    });
+  // Most recently done first, by day and then by when it was logged. Never-done rows come last,
+  // by name.
+  const rows = [
+    ...db.exercises.map((ex) => ({
+      key: `e${ex.id}`,
+      name: ex.name,
+      href: `/entries/new?exercise=${ex.id}`,
+      icon: ex.icon,
+      glyph: "dumbbell",
+      ...recency(lastDone[ex.id]),
+    })),
+    ...Object.entries(MACHINES).map(([machine, name]) => ({
+      key: machine,
+      name,
+      href: `/cardio/new?machine=${machine}`,
+      glyph: machine,
+      ...recency(newest(db.cardio.filter((c) => c.machine === machine))),
+    })),
+    {
+      key: "weigh-in",
+      name: "Weigh-in",
+      href: "/weigh-ins/new",
+      glyph: "weigh-in",
+      ...recency(newest(db.weighIns)),
+    },
+  ].sort((a, b) => {
+    if (a.last && b.last) {
+      return (
+        b.last.day.localeCompare(a.last.day) || b.last.createdAt.localeCompare(a.last.createdAt)
+      );
+    }
+    if (a.last) return -1;
+    if (b.last) return 1;
+    return a.name.localeCompare(b.name);
+  });
 
   return {
     q: "",
     choosingKind: false,
     error: "",
-    exercises,
     get query() {
       return this.q.trim();
     },
     get filtered() {
       const q = this.query.toLowerCase();
-      return q ? this.exercises.filter((e) => e.name.toLowerCase().includes(q)) : this.exercises;
+      return q ? rows.filter((r) => r.name.toLowerCase().includes(q)) : rows;
     },
     get canCreate() {
       const q = this.query.toLowerCase();
-      return q !== "" && !this.exercises.some((e) => e.name.toLowerCase() === q);
+      return q !== "" && !rows.some((r) => r.name.toLowerCase() === q);
     },
     async create(kind) {
       try {
@@ -516,35 +545,32 @@ function intervalRow({ start, level, speed, incline }) {
 function cardioPage(route) {
   const db = getData();
   const record = route.id ? db.cardio.find((c) => c.id === route.id) : null;
+  const machine = record ? record.machine : route.query.machine;
 
   return formPage(
-    { record, collection: "cardio", path: "/cardio", keep: ["machine", "form", "rows"] },
+    { record, collection: "cardio", path: "/cardio", keep: ["form", "rows"] },
     {
-      machines: MACHINES,
-      machine: record ? record.machine : (newest(db.cardio)?.machine ?? "stairstepper"),
+      machine,
+      title: MACHINES[machine],
       durationField: MINUTES,
+      fields: INTERVAL_FIELDS[machine],
       form: {},
       rows: [],
-      get fields() {
-        return INTERVAL_FIELDS[this.machine];
-      },
       history() {
-        return db.cardio.filter((c) => c.machine === this.machine);
+        return db.cardio.filter((c) => c.machine === machine);
       },
       parts: cardioParts,
-      // The duration and intervals carry over from last time on the same machine.
       fill() {
-        const own = record?.machine === this.machine ? record : null;
-        const src = own ?? this.last;
+        const src = record ?? this.last;
         this.form = { minutes: src ? src.duration / 60 : null };
         this.rows = src
           ? src.intervals.map(intervalRow)
           : [intervalRow({ start: 0, level: null, speed: null, incline: null })];
       },
       values() {
-        const stairs = this.machine === "stairstepper";
+        const stairs = machine === "stairstepper";
         return {
-          machine: this.machine,
+          machine,
           day: this.day,
           duration: seconds(this.form.minutes),
           intervals: this.rows.map((row) => ({
@@ -574,11 +600,6 @@ function cardioPage(route) {
           return "Start before the session ends.";
         }
         return "";
-      },
-      machineChanged() {
-        this.refreshLast();
-        this.fill();
-        this.dirty = false;
       },
     },
   );

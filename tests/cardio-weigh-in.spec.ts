@@ -1,12 +1,6 @@
 import { expect, test } from "./fixtures.ts";
 import { arrive, box, go, setDate } from "./helpers.ts";
 
-test("existing cardio can switch machine", async ({ page }) => {
-  await go(page, "/cardio/3");
-  await page.getByLabel("Treadmill").check();
-  await expect(page.locator("main").getByText(/^mph$/i)).toBeVisible();
-});
-
 test("weigh-in refills on date change", async ({ page }) => {
   await go(page, "/weigh-ins/new");
   await setDate(page, 5);

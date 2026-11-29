@@ -26,7 +26,8 @@
   <div x-data="app()" x-cloak class="h-full">
     <!-- The feed stays rendered behind other screens; each other screen is rebuilt when its URL changes. -->
     <div x-show="route.name === 'feed'" x-data="feedPage()" class="flex h-full flex-col">
-      <main class="mx-auto max-w-md min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-4 pt-5 pb-6">
+      <!-- The bottom padding leaves room to scroll the last day out from under the + button. -->
+      <main class="mx-auto max-w-md min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-4 pt-5 pb-24">
         <template x-for="day in days" :key="day.day">
           <section class="mb-6">
             <h2 class="mb-1">
@@ -60,13 +61,11 @@
         </template>
       </main>
 
-      <nav class="shrink-0 border-t border-base-300 bg-base-200 py-3">
-        <div class="mx-auto grid max-w-md grid-cols-3 gap-2 px-4">
-          <a href="/exercises" class="btn btn-primary h-14 text-base">Exercise</a>
-          <a href="/cardio/new" class="btn btn-primary h-14 text-base">Cardio</a>
-          <a href="/weigh-ins/new" class="btn btn-primary h-14 text-base">Weigh-in</a>
-        </div>
-      </nav>
+      <div class="fab end-6 bottom-6">
+        <a href="/new" class="btn btn-circle btn-primary size-16" aria-label="Add">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="size-8"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+        </a>
+      </div>
 
       <dialog x-ref="noteDialog" aria-label="Day note" class="modal modal-bottom sm:modal-middle sm:items-start sm:pt-20">
         <div class="modal-box sm:max-w-md">
@@ -115,14 +114,14 @@
               </div>
 
               <div x-show="filtered.length" class="list rounded-box bg-base-200">
-                <template x-for="ex in filtered" :key="ex.id">
-                  <a :href="'/entries/new?exercise=' + ex.id" class="list-row items-center active:bg-base-300">
+                <template x-for="row in filtered" :key="row.key">
+                  <a :href="row.href" class="list-row items-center active:bg-base-300">
                     <div class="grid size-10 place-items-center overflow-hidden rounded-box bg-base-300 text-base-content/75">
-                      <img x-show="ex.icon" :src="ex.icon" alt="" loading="lazy" class="size-full object-contain p-0.5">
-                      <svg x-show="!ex.icon" class="size-6"><use href="#icon-dumbbell"/></svg>
+                      <img x-show="row.icon" :src="row.icon" alt="" loading="lazy" class="size-full object-contain p-0.5">
+                      <svg x-show="!row.icon" class="size-6"><use :href="`#icon-${row.glyph}`"/></svg>
                     </div>
-                    <span class="list-col-grow text-lg" x-text="ex.name"></span>
-                    <span class="badge" :class="ex.doneToday ? 'badge-primary' : 'badge-ghost'" x-text="ex.label"></span>
+                    <span class="list-col-grow text-lg" x-text="row.name"></span>
+                    <span class="badge" :class="row.doneToday ? 'badge-primary' : 'badge-ghost'" x-text="row.label"></span>
                   </a>
                 </template>
               </div>
@@ -278,7 +277,7 @@
                   <svg class="size-6"><use :href="`#icon-${machine}`"/></svg>
                 </div>
                 <div class="ml-2 min-w-0 flex-1">
-                  <h1 class="text-xl font-semibold">Cardio</h1>
+                  <h1 class="text-xl font-semibold" x-text="title"></h1>
                   <div class="relative">
                     <button type="button" class="flex items-center gap-1.5 py-0.5 text-sm text-base-content/75" @click="pickDate()">
                       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-3.5"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>
@@ -292,12 +291,6 @@
 
             <main class="mx-auto max-w-md min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-6">
               <form id="cardio-form" class="space-y-4" @submit.prevent="save()">
-              <div class="join w-full">
-                <template x-for="(name, key) in machines" :key="key">
-                  <input type="radio" name="machine" class="btn join-item btn-lg flex-1" :aria-label="name" :value="key" x-model="machine" @change="machineChanged()">
-                </template>
-              </div>
-
               <a x-show="last" :href="lastHref" class="block rounded-box bg-base-200 px-4 py-3 active:bg-base-300">
                 <div class="text-xs uppercase tracking-wide text-base-content/75">
                   Last time · <span x-text="last ? dayLabel(last.day) : ''"></span>

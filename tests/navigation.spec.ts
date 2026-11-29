@@ -10,8 +10,8 @@ function scrolledTo(top: number) {
 
 async function openLatPulldownFromFeed(page: Page) {
   await go(page, "/");
-  await page.getByRole("link", { name: "Exercise" }).click();
-  await arrive(page, "/exercises");
+  await page.getByRole("link", { name: "Add" }).click();
+  await arrive(page, "/new");
   await page.getByRole("link", { name: "Lat Pulldown" }).click();
   await arrive(page, "/entries/new?exercise=1");
 }
@@ -19,7 +19,7 @@ async function openLatPulldownFromFeed(page: Page) {
 test("back arrow returns to the previous page", async ({ page }) => {
   await openLatPulldownFromFeed(page);
   await page.getByRole("link", { name: "Back" }).click();
-  await arrive(page, "/exercises");
+  await arrive(page, "/new");
 });
 
 test("back after save leaves the app", async ({ page }) => {
@@ -34,8 +34,9 @@ test("history does not pile up", async ({ page }) => {
   await openLatPulldownFromFeed(page);
   await page.getByRole("button", { name: "Save" }).click();
   await arrive(page, "/");
-  await page.getByRole("link", { name: "Cardio" }).click();
-  await arrive(page, "/cardio/new");
+  await page.getByRole("link", { name: "Add" }).click();
+  await page.getByRole("link", { name: "Stairstepper" }).click();
+  await arrive(page, "/cardio/new?machine=stairstepper");
   await page.getByRole("button", { name: "Save" }).click();
   await arrive(page, "/");
   const pages = await page.evaluate<string[]>(
@@ -61,11 +62,11 @@ test("scroll position is restored", async ({ page }) => {
   await ready(page);
   await page.waitForFunction(scrolledTo, 700);
 
-  await page.getByRole("link", { name: "Exercise" }).click();
-  await arrive(page, "/exercises");
+  await page.getByRole("link", { name: "Add" }).click();
+  await arrive(page, "/new");
   await page.waitForFunction(scrolledTo, 0);
 
-  await page.locator("main:visible a").nth(1).click();
+  await page.getByRole("link", { name: "Seated Cable Row" }).click();
   await arrive(page, /^\/entries\/new\?exercise=\d+$/);
   await page.getByRole("button", { name: "Save" }).click();
   await arrive(page, "/");
@@ -98,7 +99,7 @@ test("unsaved edits survive a detour", async ({ page }) => {
 });
 
 test("unsaved edits survive a reload", async ({ page }) => {
-  await go(page, "/cardio/new");
+  await go(page, "/cardio/new?machine=stairstepper");
   await page.getByRole("button", { name: "+ Add interval" }).click();
   await page.getByLabel("Interval 3 start").fill("20");
   await page.reload();
@@ -108,12 +109,15 @@ test("unsaved edits survive a reload", async ({ page }) => {
 
 test("a saved form starts fresh when revisited", async ({ page }) => {
   await go(page, "/");
-  await page.getByRole("link", { name: "Weigh-in", exact: true }).click();
+  await page.getByRole("link", { name: "Add" }).click();
+  await page.getByRole("link", { name: "Weigh-in" }).click();
   await arrive(page, "/weigh-ins/new");
   await page.getByText("+ Note").click();
   await page.locator("main textarea").fill("After coffee");
   await page.getByRole("button", { name: "Save" }).click();
   await arrive(page, "/");
+  await page.goForward();
+  await arrive(page, "/new");
   await page.goForward();
   await arrive(page, "/weigh-ins/new");
   await expect(page.locator("main textarea")).toHaveValue("");
@@ -128,7 +132,7 @@ test("a deleted entry shows the feed", async ({ page }) => {
   await arrive(page, "/");
   await page.goForward();
   await arrive(page, "/");
-  await expect(page.getByRole("link", { name: "Exercise" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Add" })).toBeVisible();
 });
 
 test("unknown IDs show the feed", async ({ page }) => {
@@ -136,10 +140,12 @@ test("unknown IDs show the feed", async ({ page }) => {
     "/entries/999",
     "/entries/new?exercise=999",
     "/cardio/999",
+    "/cardio/new",
+    "/cardio/new?machine=rowing",
     "/weigh-ins/999",
   ]) {
     await go(page, path);
     await arrive(page, "/");
-    await expect(page.getByRole("link", { name: "Exercise" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Add" })).toBeVisible();
   }
 });

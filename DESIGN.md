@@ -10,17 +10,20 @@ The home screen is a list of days, newest first. Today is always at the top, eve
 
 - Each day lists its exercises, cardio, and weigh-in together, most recently logged first, one row each with the name above its values, each value in a small pill (e.g. **Lat Pulldown** / `150×10` `150×9` `150×8` `130×8`). Tapping a line opens it for editing.
 - Cardio shows only its minutes and its steps or distance, e.g. `60:00` `5.7 mi`.
-- Each row starts with its icon, as in the picker. Cardio and weigh-in rows use fixed line icons for the treadmill, stairstepper, and scale, in the same style as the placeholder dumbbell. Line icons are drawn at the secondary brightness.
+- Each row starts with its icon, as on the Add screen. Cardio and weigh-in rows use fixed line icons for the treadmill, stairstepper, and scale, in the same style as the placeholder dumbbell. Line icons are drawn at the secondary brightness.
 - A row with a note shows it on one line under the pills, cut off if it's too long.
 - **Day note:** tapping a day's heading opens a sheet for a note about the whole day ("sick", "deload week", "hotel gym"), mostly as context for Claude. A small pencil beside the heading marks where to tap until the day has a note, which then shows under the heading. Saving it empty removes it.
 - Dates read like "Mon, Nov 23", with the year added outside the current year. The last two days are "Today" and "Yesterday".
-- Three large buttons stay pinned to the bottom of the screen: **Exercise**, **Cardio**, **Weigh-in**. Each opens a new form dated today.
+- A round **+** button in the bottom-right corner opens the Add screen.
 
-### Exercise picker
+### Add
+
+The list of everything you can log. Each choice opens a new form dated today.
 
 - A search field sits at the top. It isn't focused on open, so the keyboard only appears if you tap it.
-- Exercises are listed from most recently done to least, each with its icon and how long ago it was done ("3d ago"). Exercises already done today are marked.
-- If no exercise matches the search exactly, a **Create "…"** row appears. It asks for the exercise type (weight and reps is the default) and then opens the new exercise.
+- Exercises, **Treadmill**, **Stairstepper**, and **Weigh-in** share one list, from most recently done to least, with never-done ones last.
+- Every row has its icon and how long ago it was last done ("3d ago"). Rows already done today are marked.
+- If nothing matches the search exactly, a **Create "…"** row appears. It asks for the exercise type (weight and reps is the default) and then opens the new exercise.
 
 ### Exercise
 
@@ -47,7 +50,7 @@ A sheet from the bottom of the screen for the exercise itself, separate from the
 
 ### Cardio
 
-The machine used last is selected when the form opens, and tapping the other switches it, including on an existing entry. Switching fills the form from last time on that machine. A **Last time** box like the Exercise screen's shows the most recent earlier session on the selected machine, or "None" for a first session on that machine. Below it are the session's total minutes and its intervals, both starting as last time's on that machine.
+The title is the machine's name, and a session can't move to the other machine. A **Last time** box like the Exercise screen's shows the most recent earlier session on the same machine, or "None" for a first session on it. Below it are the session's total minutes and its intervals, both starting as last time's.
 
 Each interval is a row with the minute it starts and the machine's settings from then on: the level, or speed and incline. The first interval starts at 0 and can't be removed. **+ Add interval** adds a row with the settings of the one above it and focuses its start, which is typed in and can be a decimal like 2.5. Step sizes are 1 minute, 1 level, 0.1 mph, and 0.5% incline.
 
@@ -69,13 +72,13 @@ A new entry starts as a copy of the exercise's most recent earlier entry, with a
 - If a save fails, a red banner stays on screen and the form keeps what you entered.
 - Unsaved edits stay with the form's place in history. Leaving a form, for example through its Last time box, and coming back with back, forward, or a reload restores them. Saving or deleting clears them, so going forward to a form you saved starts it fresh.
 - Deleting an entry takes two taps (**Delete entry**, then **Tap again to delete**). Removing a set also takes two: the first turns its trash button red, and the second removes it. Only one can be pending at a time, and any other edit cancels it.
-- Every Exercise, Cardio, and Weigh-in screen has the same header: its icon, its title, and the date below the title, "Today" for a new form. Cardio's icon follows the selected machine. Tapping the date opens the date picker, which can't clear the date. On a new form, changing the date re-fills it from the entry before the new date, unless you've already edited it. Changing the date on an existing entry moves it to that day.
+- Every Exercise, Cardio, and Weigh-in screen has the same header: its icon, its title, and the date below the title, "Today" for a new form. Cardio's icon and title are its machine's. Tapping the date opens the date picker, which can't clear the date. On a new form, changing the date re-fills it from the entry before the new date, unless you've already edited it. Changing the date on an existing entry moves it to that day.
 
 ## App structure
 
 The app is a single page. The server answers every app URL with the same page, and screens switch in place without a page load.
 
-- **URLs:** `/` (feed), `/exercises` (picker), `/entries/new?exercise=ID`, `/entries/ID`, `/cardio/new`, `/cardio/ID`, `/weigh-ins/new`, and `/weigh-ins/ID`.
+- **URLs:** `/` (feed), `/new` (Add), `/entries/new?exercise=ID`, `/entries/ID`, `/cardio/new?machine=treadmill` or `stairstepper`, `/cardio/ID`, `/weigh-ins/new`, and `/weigh-ins/ID`.
 - **Routing:** the Navigation API intercepts link taps, back, and forward. Reloads stay real page loads.
 - **Screens:** the feed stays rendered behind the other screens, so returning to it is instant. Every other screen is rebuilt when its URL changes. Each screen's scroll position is saved per history entry and restored on back, forward, and reload.
 - **Missing records:** a URL whose entry, session, weigh-in, or exercise doesn't exist, such as one deleted before going forward to it, shows the feed instead.

@@ -153,7 +153,7 @@ test("icon is shrunk and shown in the picker", async ({ page }) => {
     return [img.naturalWidth, img.naturalHeight];
   });
   expect(size).toEqual([256, 256]);
-  await go(page, "/exercises");
+  await go(page, "/new");
   await expect(
     page.locator("main:visible .list-row", { hasText: "Incline DB Press" }).locator("img"),
   ).toBeVisible();

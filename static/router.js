@@ -3,7 +3,7 @@
 // The server answers each of these paths with the app page.
 const ROUTES = [
   ["feed", /^\/(index\.html)?$/],
-  ["picker", /^\/exercises$/],
+  ["picker", /^\/new$/],
   ["entry", /^\/entries\/(new|\d+)$/],
   ["cardio", /^\/cardio\/(new|\d+)$/],
   ["weighIn", /^\/weigh-ins\/(new|\d+)$/],

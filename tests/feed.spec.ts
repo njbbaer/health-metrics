@@ -1,4 +1,5 @@
-import { loadData } from "../db.ts";
+import type { Page } from "@playwright/test";
+import { createWeighIn, loadData } from "../db.ts";
 import { expect, test } from "./fixtures.ts";
 import { arrive, dayHeading, go, isoDay, ready, setDate, todaySection } from "./helpers.ts";
 
@@ -81,4 +82,39 @@ test("days outside this year show the year", async ({ page }) => {
   await page.getByRole("button", { name: "Save" }).click();
   await arrive(page, "/");
   await expect(page.getByText(dayHeading(-400), { exact: true })).toBeVisible();
+});
+
+// What the app sees when you switch back to it from another app.
+async function comeBack(page: Page) {
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+}
+
+test("coming back to the app shows changes made elsewhere", async ({ page, db }) => {
+  await go(page, "/");
+  createWeighIn(db, { day: isoDay(0), weight: 179.5, notes: "" });
+  await comeBack(page);
+  await expect(todaySection(page).getByText("179.5 lb")).toBeVisible();
+});
+
+test("changes from elsewhere wait until you leave an open form", async ({ page, db }) => {
+  await go(page, "/entries/10");
+  createWeighIn(db, { day: isoDay(-2), weight: 179.5, notes: "" });
+  await comeBack(page);
+  await page.getByRole("button", { name: "+", exact: true }).first().click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await arrive(page, "/");
+  const day = page.locator("main section").nth(1);
+  await expect(day.getByText("155×10", { exact: true })).toBeVisible();
+  await expect(day.getByText("179.5 lb")).toBeVisible();
+});
+
+test("coming back on a new day moves Today", async ({ page }) => {
+  await page.clock.install();
+  await go(page, "/weigh-ins/new");
+  await page.getByRole("button", { name: "Save" }).click();
+  await arrive(page, "/");
+  await page.clock.setSystemTime(Date.now() + 86_400_000);
+  await comeBack(page);
+  await expect(page.getByRole("heading", { name: "Yesterday" })).toBeVisible();
+  await expect(todaySection(page)).toContainText("Nothing logged yet");
 });

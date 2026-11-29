@@ -12,8 +12,18 @@ export function isoDay(offset = 0) {
 
 let data = null;
 
+export function fetchData() {
+  return request("GET", "/api/data");
+}
+
 export async function loadData() {
-  data = Alpine.reactive(await request("GET", "/api/data"));
+  data = Alpine.reactive(await fetchData());
+}
+
+// Puts freshly fetched data in place of the old. The object stays the same, so the screens
+// showing it update.
+export function replaceData(fresh) {
+  Object.assign(data, fresh);
 }
 
 export function getData() {

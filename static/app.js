@@ -7,6 +7,7 @@ import {
   cardioParts,
   dayLabel,
   daysAgo,
+  fetchData,
   getData,
   isoDay,
   lastBefore,
@@ -15,6 +16,7 @@ import {
   newest,
   num,
   pick,
+  replaceData,
   sameData,
   setParts,
   weighInParts,
@@ -643,6 +645,9 @@ function weighInPage(route) {
 function app() {
   return {
     route: matchRoute(location.href) ?? FEED,
+    // Set on coming back to the app, since the data may have been changed elsewhere since it
+    // loaded, or a new day started.
+    stale: false,
     // The page's markup calls these directly, and every screen inherits them.
     dayLabel,
     goBack,
@@ -650,7 +655,12 @@ function app() {
     init() {
       window.addEventListener("pagehide", () => keepForm(this.route.name));
       document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "hidden") keepForm(this.route.name);
+        if (document.visibilityState === "hidden") {
+          keepForm(this.route.name);
+        } else {
+          this.stale = true;
+          this.refresh();
+        }
       });
       navigation.addEventListener("navigate", (event) => {
         // Reloads stay real reloads, so they re-read the data.
@@ -675,6 +685,7 @@ function app() {
               return;
             }
             this.route = route;
+            this.refresh();
             // x-show reveals elements on the next animation frame, so the screen reaches its full
             // height after it. Restoring sooner could cut the scroll position short.
             await this.$nextTick();
@@ -686,6 +697,17 @@ function app() {
       if (isMissing(this.route)) {
         this.route = FEED;
         returnToFeed();
+      }
+    },
+    // Loads stale data again in the background and swaps it in on the feed. Forms and the Add
+    // screen are built from the data and keep pointing into it, so it never changes under them;
+    // it waits until you're back on the feed.
+    async refresh() {
+      if (!this.stale || this.route.name !== "feed") return;
+      const fresh = await fetchData().catch(() => null);
+      if (fresh && this.stale && this.route.name === "feed") {
+        replaceData(fresh);
+        this.stale = false;
       }
     },
   };

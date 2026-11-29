@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
-import { getImage, loadData } from "../db.ts";
+import { getImage, loadData, setImage } from "../db.ts";
 import { expect, test } from "./fixtures.ts";
-import { arrive, box, go, image, ready } from "./helpers.ts";
+import { arrive, box, go, image, ready, setDate } from "./helpers.ts";
 
 const TRASH = /^(Remove set|Tap again to remove)$/;
 
@@ -141,7 +141,7 @@ test("cancel discards edits", async ({ page }) => {
   await expect(page.locator("dialog[open]").getByLabel("Name")).toHaveValue("Lat Pulldown");
 });
 
-test("icon is shrunk and shown in the picker", async ({ page }) => {
+test("icon is shrunk and shown on the Add screen", async ({ page }) => {
   const dialog = await openEdit(page, 2);
   const icon = await image(page, "icon.png", 1024, 1024, "image/png");
   await dialog.locator("input[type=file]:not([capture])").setInputFiles(icon);
@@ -239,4 +239,44 @@ test("empty added weight shows a faded zero", async ({ page }) => {
     "placeholder",
     "0",
   );
+});
+
+test("moving an entry later doesn't make it its own last time", async ({ page }) => {
+  await go(page, "/entries/10");
+  const last = page.getByRole("link", { name: /^Last time/ });
+  await expect(last).toHaveAttribute("href", "/entries/1");
+  await setDate(page, 0);
+  await expect(last).toHaveAttribute("href", "/entries/1");
+});
+
+test.describe("when an upload fails", () => {
+  test.use({ expectedErrors: [/status of 500/] });
+
+  test("saving the exercise again only redoes what didn't save", async ({ page, db }) => {
+    const icon = await image(page, "icon.png", 64, 64, "image/png");
+    setImage(db, 1, "icon", new Uint8Array(icon.buffer), icon.mimeType);
+    const dialog = await openEdit(page, 1);
+    await dialog.getByLabel("Name").fill("Wide Lat Pulldown");
+    await dialog.getByRole("button", { name: "Remove" }).click();
+    await page.route(
+      "**/api/exercises/1/images/photo",
+      (route) => route.fulfill({ status: 500, json: { error: "Something went wrong" } }),
+      { times: 1 },
+    );
+    await dialog
+      .locator("input[capture]")
+      .setInputFiles(await image(page, "machine.jpg", 40, 30, "image/jpeg"));
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText(
+      "Couldn't save the exercise. Something went wrong",
+    );
+    await expect(page.getByRole("heading", { name: "Wide Lat Pulldown" })).toBeVisible();
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+    expect(loadData(db).exercises.find((e) => e.id === 1)).toMatchObject({
+      name: "Wide Lat Pulldown",
+      icon: null,
+      photo: expect.stringMatching(/\/photo\?v=/),
+    });
+  });
 });

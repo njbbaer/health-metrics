@@ -167,4 +167,15 @@ test.describe("when the server can't be reached", () => {
       "Couldn't save. Couldn't reach the server. Try reloading the page.",
     );
   });
+
+  test("a failed delete shows its banner", async ({ page }) => {
+    await go(page, "/entries/10");
+    await page.route("**/api/entries/10", (route) => route.abort());
+    await page.getByRole("button", { name: "Delete entry" }).click();
+    await page.getByRole("button", { name: "Tap again to delete" }).click();
+    await expect(page.getByRole("alert")).toHaveText(
+      "Couldn't delete. Couldn't reach the server. Try reloading the page.",
+    );
+    await expect(page.getByRole("button", { name: "Save" })).toBeHidden();
+  });
 });

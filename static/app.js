@@ -1,14 +1,13 @@
 // Alpine components for the app's screens.
 
 import Alpine from "./alpine.js";
-import { ApiError, problem, request } from "./api.js";
+import { problem, request } from "./api.js";
 import {
   agoLabel,
   cardioParts,
   dayLabel,
   daysAgo,
   getData,
-  isBefore,
   isoDay,
   lastBefore,
   loadData,
@@ -159,13 +158,9 @@ function recency(last) {
   };
 }
 
-function pickerPage() {
+function addPage() {
   const db = getData();
-  const lastDone = {};
-  for (const e of db.entries) {
-    const cur = lastDone[e.exerciseId];
-    if (!cur || isBefore(cur, e)) lastDone[e.exerciseId] = e;
-  }
+  const entriesByExercise = Map.groupBy(db.entries, (e) => e.exerciseId);
   // Most recently done first, by day and then by when it was logged. Never-done rows come last,
   // by name.
   const rows = [
@@ -175,7 +170,7 @@ function pickerPage() {
       href: `/entries/new?exercise=${ex.id}`,
       icon: ex.icon,
       glyph: "dumbbell",
-      ...recency(lastDone[ex.id]),
+      ...recency(newest(entriesByExercise.get(ex.id) ?? [])),
     })),
     ...Object.entries(MACHINES).map(([machine, name]) => ({
       key: machine,
@@ -233,14 +228,18 @@ function pickerPage() {
   };
 }
 
-// The parts the Exercise, Cardio, and Weigh-in screens share. Each screen adds `values()`, what
-// Save stores; `fill()`, which fills the form from its record or, on a new form, from last time;
-// `history()`, the records its Last time box picks from; and `parts()`, which formats a record as
-// pills. `keep` names the screen's own state that's kept with its history entry. Exercise and
-// Cardio keep their list of sets or intervals in `rows`.
-function formPage({ record, collection, path, keep }, screen) {
+// The parts the Exercise, Cardio, and Weigh-in screens share. Each screen adds the `title` and
+// `glyph` its header shows; `values()`, what Save stores; `fill()`, which fills the form from its
+// record or, on a new form, from last time; `history()`, the records its Last time box picks
+// from; and `parts()`, which formats a record as pills. `keep` names the screen's own state
+// that's kept with its history entry. Exercise and Cardio keep their list of sets or intervals
+// in `rows`.
+function formBase({ record, collection, path, keep }, screen) {
   const base = {
     record,
+    // The header shows the icon when there is one, and otherwise the glyph.
+    icon: null,
+    canSave: true,
     today: isoDay(0),
     day: record ? record.day : isoDay(0),
     notes: record ? record.notes : "",
@@ -262,21 +261,24 @@ function formPage({ record, collection, path, keep }, screen) {
     restore(kept) {
       Object.assign(this, kept, kept.rows ? { rows: kept.rows.map(keyed) } : {});
     },
-    // Unsaved edits, or null once saved or deleted.
+    // Unsaved edits, or null once saved or deleted. It's a plain copy, since history state can't
+    // hold Alpine's proxies.
     formState() {
       return this.done
         ? null
         : JSON.parse(JSON.stringify(pick(this, ["day", "notes", "dirty", ...keep])));
     },
-    savedValues() {
-      return pick(record, Object.keys(this.values()));
-    },
     // A new record can always be saved, since an untouched copy of last time is valid.
     get hasChanges() {
-      return !record || !sameData(this.values(), this.savedValues());
+      if (!record) return true;
+      const values = this.values();
+      return !sameData(values, pick(record, Object.keys(values)));
     },
+    // The record itself is left out: until it's saved, its copy keeps its old day, which is
+    // before the new one when it's moved later.
     refreshLast() {
-      this.last = lastBefore(this.history(), { day: this.day, id: record ? record.id : Infinity });
+      const others = this.history().filter((x) => x.id !== record?.id);
+      this.last = lastBefore(others, { day: this.day, id: record ? record.id : Infinity });
     },
     get lastParts() {
       return this.last ? this.parts(this.last) : [];
@@ -396,14 +398,20 @@ function exercisePage(route) {
     (e) => e.id === (record ? record.exerciseId : Number(route.query.exercise)),
   );
 
-  return formPage(
+  return formBase(
     { record, collection: "entries", path: "/entries", keep: ["rows"] },
     {
-      exercise,
+      get title() {
+        return exercise.name;
+      },
+      get icon() {
+        return exercise.icon;
+      },
+      glyph: "dumbbell",
       fields: SET_FIELDS[exercise.kind],
       rows: [],
-      get iconUrl() {
-        return exercise.icon;
+      get canSave() {
+        return this.rows.length > 0;
       },
       // The exercise dialog's edits. An image is undefined when unchanged and null when removed.
       draft: { name: "", notes: "" },
@@ -428,14 +436,8 @@ function exercisePage(route) {
           sets: storedSets(this.rows, exercise.kind),
         };
       },
-      savedValues() {
-        return {
-          ...pick(record, ["exerciseId", "day", "notes"]),
-          sets: storedSets(record.sets, exercise.kind),
-        };
-      },
       addSet() {
-        const lastRow = this.rows[this.rows.length - 1];
+        const lastRow = this.rows.at(-1);
         this.rows.push(lastRow ? keyed(lastRow) : emptySet());
         this.touch();
         this.$nextTick(() =>
@@ -491,30 +493,29 @@ function exercisePage(route) {
           return;
         }
         this.editBusy = true;
+        // Each change is applied as soon as the server has it, so after a failure, saving again
+        // only redoes what didn't save. The name goes first, so a duplicate is caught before any
+        // image uploads.
         try {
-          // The name goes first, so a duplicate is caught before any image uploads.
-          let saved = await request("PUT", `/api/exercises/${exercise.id}`, {
-            name,
-            notes: this.draft.notes,
-          });
+          Object.assign(
+            exercise,
+            await request("PUT", `/api/exercises/${exercise.id}`, {
+              name,
+              notes: this.draft.notes,
+            }),
+          );
           for (const kind of ["icon", "photo"]) {
             const url = `/api/exercises/${exercise.id}/images/${kind}`;
             if (this.draft[kind] === null && exercise[kind]) {
               await request("DELETE", url);
-              saved = { ...saved, [kind]: null };
+              exercise[kind] = null;
             } else if (this.draft[kind]) {
-              saved = await request("PUT", url, this.draft[kind]);
+              Object.assign(exercise, await request("PUT", url, this.draft[kind]));
             }
           }
-          Object.assign(exercise, saved);
           this.$refs.editDialog.close();
         } catch (error) {
-          if (error instanceof ApiError && error.status === 409) {
-            this.$refs.nameInput.setCustomValidity("An exercise with that name already exists.");
-            this.$refs.nameInput.reportValidity();
-          } else {
-            this.editError = `Couldn't save the exercise. ${problem(error)}`;
-          }
+          this.editError = `Couldn't save the exercise. ${problem(error)}`;
         } finally {
           this.editBusy = false;
         }
@@ -533,13 +534,19 @@ const INTERVAL_FIELDS = {
   ],
 };
 
-function seconds(minutes) {
+// The form shows times in minutes, to two decimals, and saves them in whole seconds. Rounding to
+// two decimals moves a time by at most 0.3 seconds, so a saved time comes back unchanged.
+function toMinutes(seconds) {
+  return Math.round((seconds / 60) * 100) / 100;
+}
+
+function toSeconds(minutes) {
   return Math.round(num(minutes) * 60);
 }
 
 // An interval as the form edits it, with its start in minutes.
 function intervalRow({ start, level, speed, incline }) {
-  return keyed({ minute: start / 60, level, speed, incline });
+  return keyed({ minute: toMinutes(start), level, speed, incline });
 }
 
 function cardioPage(route) {
@@ -547,11 +554,11 @@ function cardioPage(route) {
   const record = route.id ? db.cardio.find((c) => c.id === route.id) : null;
   const machine = record ? record.machine : route.query.machine;
 
-  return formPage(
+  return formBase(
     { record, collection: "cardio", path: "/cardio", keep: ["form", "rows"] },
     {
-      machine,
       title: MACHINES[machine],
+      glyph: machine,
       durationField: MINUTES,
       fields: INTERVAL_FIELDS[machine],
       form: {},
@@ -562,7 +569,7 @@ function cardioPage(route) {
       parts: cardioParts,
       fill() {
         const src = record ?? this.last;
-        this.form = { minutes: src ? src.duration / 60 : null };
+        this.form = { minutes: src ? toMinutes(src.duration) : null };
         this.rows = src
           ? src.intervals.map(intervalRow)
           : [intervalRow({ start: 0, level: null, speed: null, incline: null })];
@@ -572,9 +579,9 @@ function cardioPage(route) {
         return {
           machine,
           day: this.day,
-          duration: seconds(this.form.minutes),
+          duration: toSeconds(this.form.minutes),
           intervals: this.rows.map((row) => ({
-            start: seconds(row.minute),
+            start: toSeconds(row.minute),
             level: stairs ? num(row.level) : null,
             speed: stairs ? null : num(row.speed),
             incline: stairs ? null : num(row.incline),
@@ -584,7 +591,7 @@ function cardioPage(route) {
       },
       // A new interval keeps the settings of the one before it, and its start is typed in.
       addInterval() {
-        this.rows.push(keyed({ ...this.rows[this.rows.length - 1], minute: null }));
+        this.rows.push(keyed({ ...this.rows.at(-1), minute: null }));
         this.touch();
         this.$nextTick(() =>
           [...this.$refs.intervals.querySelectorAll("[data-start]")].at(-1).focus(),
@@ -594,9 +601,9 @@ function cardioPage(route) {
       // seconds, as they're saved. The first interval always starts at 0.
       startProblem(i) {
         if (num(this.rows[i].minute) === null) return "";
-        const start = seconds(this.rows[i].minute);
-        if (start <= seconds(this.rows[i - 1].minute)) return "Start after the interval above.";
-        if (num(this.form.minutes) !== null && start >= seconds(this.form.minutes)) {
+        const start = toSeconds(this.rows[i].minute);
+        if (start <= toSeconds(this.rows[i - 1].minute)) return "Start after the interval above.";
+        if (num(this.form.minutes) !== null && start >= toSeconds(this.form.minutes)) {
           return "Start before the session ends.";
         }
         return "";
@@ -611,10 +618,12 @@ function weighInPage(route) {
   const db = getData();
   const record = route.id ? db.weighIns.find((w) => w.id === route.id) : null;
 
-  return formPage(
+  return formBase(
     { record, collection: "weighIns", path: "/weigh-ins", keep: ["form"] },
     {
-      field: WEIGHT_FIELD,
+      title: "Weigh-in",
+      glyph: "weigh-in",
+      weightField: WEIGHT_FIELD,
       form: {},
       history() {
         return db.weighIns;
@@ -666,7 +675,8 @@ function app() {
               return;
             }
             this.route = route;
-            // x-show reveals the feed on the next animation frame, so restore after it.
+            // x-show reveals elements on the next animation frame, so the screen reaches its full
+            // height after it. Restoring sooner could cut the scroll position short.
             await this.$nextTick();
             await new Promise(requestAnimationFrame);
             if (event.navigationType === "traverse") restoreScroll();
@@ -681,19 +691,18 @@ function app() {
   };
 }
 
+// The Exercise, Cardio, and Weigh-in screens share one page, which builds the screen for its route.
+const FORM_PAGES = { entry: exercisePage, cardio: cardioPage, weighIn: weighInPage };
+
 Alpine.data("app", app);
 Alpine.data("feedPage", feedPage);
-Alpine.data("pickerPage", pickerPage);
-Alpine.data("exercisePage", exercisePage);
-Alpine.data("cardioPage", cardioPage);
-Alpine.data("weighInPage", weighInPage);
+Alpine.data("addPage", addPage);
+Alpine.data("formPage", (route) => FORM_PAGES[route.name](route));
 
 // Alpine starts once the data has loaded, so every screen is built with it.
-if (
-  await loadData().then(
-    () => true,
-    () => false,
-  )
-)
-  Alpine.start();
-else document.getElementById("load-error").hidden = false;
+loadData().then(
+  () => Alpine.start(),
+  () => {
+    document.getElementById("load-error").hidden = false;
+  },
+);

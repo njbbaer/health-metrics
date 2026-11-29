@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type SQLOutputValue } from "node:sqlite";
 import type {
   Cardio,
   CardioInput,
@@ -64,62 +64,48 @@ function transaction<T>(db: DatabaseSync, run: () => T): T {
   }
 }
 
-// Columns are renamed to the names the frontend uses, and missing notes come back as "".
+// Columns are renamed to the names the frontend uses, and missing notes come back as "". An
+// entry's sets and a session's intervals come back in order as a JSON array.
 const EXERCISE = `SELECT id, name, kind, coalesce(notes, '') AS notes,
   (SELECT created_at FROM exercise_images WHERE exercise_id = exercises.id AND kind = 'icon') AS icon,
   (SELECT created_at FROM exercise_images WHERE exercise_id = exercises.id AND kind = 'photo') AS photo
   FROM exercises`;
 const ENTRY = `SELECT id, exercise_id AS exerciseId, day, coalesce(notes, '') AS notes,
-  created_at AS createdAt FROM entries`;
-const SET =
-  "SELECT entry_id AS entryId, weight_lb AS weight, reps, duration_s AS duration FROM sets";
+  created_at AS createdAt,
+  (SELECT json_group_array(json_object('weight', weight_lb, 'reps', reps, 'duration', duration_s)
+    ORDER BY position) FROM sets WHERE entry_id = entries.id) AS sets
+  FROM entries`;
 const CARDIO = `SELECT id, machine, day, duration_s AS duration, coalesce(notes, '') AS notes,
-  created_at AS createdAt FROM cardio`;
-const INTERVAL = `SELECT cardio_id AS cardioId, start_s AS start, level, speed_mph AS speed,
-  incline_pct AS incline FROM cardio_intervals`;
+  created_at AS createdAt,
+  (SELECT json_group_array(json_object('start', start_s, 'level', level, 'speed', speed_mph,
+    'incline', incline_pct) ORDER BY start_s) FROM cardio_intervals WHERE cardio_id = cardio.id)
+    AS intervals
+  FROM cardio`;
 const WEIGH_IN = `SELECT id, day, weight_lb AS weight, coalesce(notes, '') AS notes,
   created_at AS createdAt FROM weigh_ins`;
 
+type Row = Record<string, SQLOutputValue>;
+
+function toEntry({ sets, ...entry }: Row) {
+  return { ...entry, sets: JSON.parse(sets as string) } as Entry;
+}
+
+function toCardio({ intervals, ...session }: Row) {
+  return { ...session, intervals: JSON.parse(intervals as string) } as Cardio;
+}
+
 export function loadData(db: DatabaseSync): Data {
-  const sets = db.prepare(`${SET} ORDER BY entry_id, position`).all() as (EntrySet & {
-    entryId: number;
-  })[];
-  const setsByEntry = Map.groupBy(sets, (set) => set.entryId);
-  const entries = db.prepare(`${ENTRY} ORDER BY day, id`).all() as Omit<Entry, "sets">[];
-  const intervals = db
-    .prepare(`${INTERVAL} ORDER BY cardio_id, start_s`)
-    .all() as (CardioInterval & { cardioId: number })[];
-  const intervalsByCardio = Map.groupBy(intervals, (interval) => interval.cardioId);
-  const cardio = db.prepare(`${CARDIO} ORDER BY day, id`).all() as Omit<Cardio, "intervals">[];
   const dayNotes = db.prepare("SELECT day, notes FROM day_notes").all() as {
     day: string;
     notes: string;
   }[];
   return {
     exercises: (db.prepare(`${EXERCISE} ORDER BY id`).all() as Exercise[]).map(withImageUrls),
-    entries: entries.map((entry) => ({
-      ...entry,
-      sets: withoutEntryId(setsByEntry.get(entry.id)),
-    })),
-    cardio: cardio.map(
-      (session) =>
-        ({ ...session, intervals: withoutCardioId(intervalsByCardio.get(session.id)) }) as Cardio,
-    ),
+    entries: db.prepare(`${ENTRY} ORDER BY day, id`).all().map(toEntry),
+    cardio: db.prepare(`${CARDIO} ORDER BY day, id`).all().map(toCardio),
     weighIns: db.prepare(`${WEIGH_IN} ORDER BY day, id`).all() as WeighIn[],
     dayNotes: Object.fromEntries(dayNotes.map(({ day, notes }) => [day, notes])),
   };
-}
-
-function withoutEntryId(sets: (EntrySet & { entryId: number })[] = []): EntrySet[] {
-  return sets.map(({ weight, reps, duration }) => ({ weight, reps, duration }));
-}
-
-function withoutCardioId(
-  intervals: (CardioInterval & { cardioId: number })[] = [],
-): CardioInterval[] {
-  return intervals.map(
-    ({ start, level, speed, incline }) => ({ start, level, speed, incline }) as CardioInterval,
-  );
 }
 
 export function getExercise(db: DatabaseSync, id: number) {
@@ -171,13 +157,9 @@ function catchDuplicateName<T>(run: () => T): T {
   }
 }
 
-function getEntry(db: DatabaseSync, id: number): Entry | undefined {
-  const entry = db.prepare(`${ENTRY} WHERE id = ?`).get(id) as Omit<Entry, "sets"> | undefined;
-  if (!entry) return undefined;
-  const sets = db.prepare(`${SET} WHERE entry_id = ? ORDER BY position`).all(id) as (EntrySet & {
-    entryId: number;
-  })[];
-  return { ...entry, sets: withoutEntryId(sets) };
+function getEntry(db: DatabaseSync, id: number) {
+  const row = db.prepare(`${ENTRY} WHERE id = ?`).get(id);
+  return row && toEntry(row);
 }
 
 export function createEntry(db: DatabaseSync, entry: EntryInput) {
@@ -217,15 +199,9 @@ export function deleteEntry(db: DatabaseSync, id: number) {
   return db.prepare("DELETE FROM entries WHERE id = ?").run(id).changes > 0;
 }
 
-function getCardio(db: DatabaseSync, id: number): Cardio | undefined {
-  const session = db.prepare(`${CARDIO} WHERE id = ?`).get(id) as
-    | Omit<Cardio, "intervals">
-    | undefined;
-  if (!session) return undefined;
-  const intervals = db
-    .prepare(`${INTERVAL} WHERE cardio_id = ? ORDER BY start_s`)
-    .all(id) as (CardioInterval & { cardioId: number })[];
-  return { ...session, intervals: withoutCardioId(intervals) } as Cardio;
+function getCardio(db: DatabaseSync, id: number) {
+  const row = db.prepare(`${CARDIO} WHERE id = ?`).get(id);
+  return row && toCardio(row);
 }
 
 export function createCardio(db: DatabaseSync, cardio: CardioInput) {

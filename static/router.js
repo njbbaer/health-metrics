@@ -1,9 +1,9 @@
 // Single-page routing on the Navigation API: link taps, back, and forward switch screens in place.
 
-// The server answers each of these paths with the app page.
+// Each screen and the paths that show it. The server answers every path with the app page.
 const ROUTES = [
-  ["feed", /^\/(index\.html)?$/],
-  ["picker", /^\/new$/],
+  ["feed", /^\/$/],
+  ["add", /^\/new$/],
   ["entry", /^\/entries\/(new|\d+)$/],
   ["cardio", /^\/cardio\/(new|\d+)$/],
   ["weighIn", /^\/weigh-ins\/(new|\d+)$/],

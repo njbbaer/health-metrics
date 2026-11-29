@@ -126,14 +126,14 @@ export function agoLabel(day) {
 }
 
 // Records are ordered by day, then by id within a day. New records use id Infinity.
-export function isBefore(a, b) {
+function isBefore(a, b) {
   return a.day < b.day || (a.day === b.day && a.id < b.id);
 }
 
-export function lastBefore(items, ref) {
-  return items.filter((x) => isBefore(x, ref)).sort((x, y) => (isBefore(x, y) ? 1 : -1))[0] ?? null;
+export function newest(items) {
+  return items.reduce((latest, x) => (latest && isBefore(x, latest) ? latest : x), null);
 }
 
-export function newest(items) {
-  return [...items].sort((x, y) => (isBefore(x, y) ? 1 : -1))[0] ?? null;
+export function lastBefore(items, ref) {
+  return newest(items.filter((x) => isBefore(x, ref)));
 }

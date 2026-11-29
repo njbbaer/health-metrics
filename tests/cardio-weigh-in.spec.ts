@@ -1,5 +1,6 @@
+import { createCardio } from "../db.ts";
 import { expect, test } from "./fixtures.ts";
-import { arrive, box, go, setDate } from "./helpers.ts";
+import { arrive, box, go, isoDay, setDate } from "./helpers.ts";
 
 test("weigh-in refills on date change", async ({ page }) => {
   await go(page, "/weigh-ins/new");
@@ -34,4 +35,19 @@ test("interval starts go in order, before the session ends", async ({ page }) =>
   await arrive(page, "/");
   // 10 minutes at level 8, 10 at level 10, and 5 at level 11.
   await expect(page.locator("main section").nth(1).getByText("1,860 steps")).toBeVisible();
+});
+
+test("times show in minutes to two decimals and come back unchanged", async ({ page, db }) => {
+  const level = (start: number, level: number) => ({ start, level, speed: null, incline: null });
+  const { id } = createCardio(db, {
+    machine: "stairstepper",
+    day: isoDay(-1),
+    duration: 1234,
+    intervals: [level(0, 8), level(100, 9)],
+    notes: "",
+  });
+  await go(page, `/cardio/${id}`);
+  await expect(page.getByLabel("minutes", { exact: true })).toHaveValue("20.57");
+  await expect(page.getByLabel("Interval 2 start")).toHaveValue("1.67");
+  await expect(page.getByRole("button", { name: "Save" })).toBeHidden();
 });

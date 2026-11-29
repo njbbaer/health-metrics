@@ -35,6 +35,7 @@ test("history does not pile up", async ({ page }) => {
   await page.getByRole("button", { name: "Save" }).click();
   await arrive(page, "/");
   await page.getByRole("link", { name: "Add" }).click();
+  await arrive(page, "/new");
   await page.getByRole("link", { name: "Stairstepper" }).click();
   await arrive(page, "/cardio/new?machine=stairstepper");
   await page.getByRole("button", { name: "Save" }).click();
@@ -110,6 +111,7 @@ test("unsaved edits survive a reload", async ({ page }) => {
 test("a saved form starts fresh when revisited", async ({ page }) => {
   await go(page, "/");
   await page.getByRole("link", { name: "Add" }).click();
+  await arrive(page, "/new");
   await page.getByRole("link", { name: "Weigh-in" }).click();
   await arrive(page, "/weigh-ins/new");
   await page.getByText("+ Note").click();

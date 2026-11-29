@@ -52,12 +52,26 @@ test("cancel discards day note", async ({ page }) => {
 
 test("numbers show thousands separators and up to two decimals", async ({ page }) => {
   await go(page, "/");
-  await expect(page.locator("main section").nth(1).getByText("1,870 steps")).toBeVisible();
+  await expect(page.locator("main section").nth(1).getByText("1,830 steps")).toBeVisible();
   await go(page, "/weigh-ins/new");
   await page.getByLabel("Weight").fill("182.25");
   await page.getByRole("button", { name: "Save" }).click();
   await arrive(page, "/");
   await expect(todaySection(page).getByText("182.25 lb")).toBeVisible();
+});
+
+test("treadmill distance comes from its intervals", async ({ page }) => {
+  await go(page, "/cardio/1");
+  await page.getByRole("button", { name: "+ Add interval" }).click();
+  await page.getByLabel("Interval 2 start").fill("10");
+  await page.getByRole("button", { name: "+", exact: true }).nth(1).click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await arrive(page, "/");
+  const day = page.locator("main section", {
+    has: page.getByText(dayHeading(-9), { exact: true }),
+  });
+  // 10 minutes at 3.3 mph and 10 at 3.4.
+  await expect(day.getByText("1.12 mi")).toBeVisible();
 });
 
 test("days outside this year show the year", async ({ page }) => {

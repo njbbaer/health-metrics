@@ -9,6 +9,7 @@ A personal web app for logging workouts and body weight from my phone at the gym
 The home screen is a list of days, newest first. Today is always at the top, even when nothing has been logged yet. Below it are all earlier days with anything logged.
 
 - Each day lists its exercises, cardio, and weigh-in together, most recently logged first, one row each with the name above its values, each value in a small pill (e.g. **Lat Pulldown** / `150×10` `150×9` `150×8` `130×8`). Tapping a line opens it for editing.
+- Cardio shows only its minutes and its steps or distance, e.g. `60:00` `5.7 mi`.
 - Each row starts with its icon, as in the picker. Cardio and weigh-in rows use fixed line icons for the treadmill, stairstepper, and scale, in the same style as the placeholder dumbbell. Line icons are drawn at the secondary brightness.
 - A row with a note shows it on one line under the pills, cut off if it's too long.
 - **Day note:** tapping a day's heading opens a sheet for a note about the whole day ("sick", "deload week", "hotel gym"), mostly as context for Claude. A small pencil beside the heading marks where to tap until the day has a note, which then shows under the heading. Saving it empty removes it.
@@ -46,7 +47,9 @@ A sheet from the bottom of the screen for the exercise itself, separate from the
 
 ### Cardio
 
-The machine used last is selected when the form opens, and tapping the other switches it, including on an existing entry. Switching fills the form from last time on that machine. A **Last time** box like the Exercise screen's shows the most recent earlier session on the selected machine, or "None" for a first session on that machine. Duration, level, speed, and incline start at last time's values on that machine. Steps and distance start empty and are typed in, without −/+ buttons. Step sizes are 1 minute, 1 level, 0.1 mph, and 0.5% incline.
+The machine used last is selected when the form opens, and tapping the other switches it, including on an existing entry. Switching fills the form from last time on that machine. A **Last time** box like the Exercise screen's shows the most recent earlier session on the selected machine, or "None" for a first session on that machine. Below it are the session's total minutes and its intervals, both starting as last time's on that machine.
+
+Each interval is a row with the minute it starts and the machine's settings from then on: the level, or speed and incline. The first interval starts at 0 and can't be removed. **+ Add interval** adds a row with the settings of the one above it and focuses its start, which is typed in and can be a decimal like 2.5. Step sizes are 1 minute, 1 level, 0.1 mph, and 0.5% incline.
 
 ### Weigh-in
 
@@ -61,7 +64,7 @@ A new entry starts as a copy of the exercise's most recent earlier entry, with a
 - An exercise is saved as a whole when you tap **Save**. Tapping an entry in the feed opens the same screen, and saving replaces its sets.
 - **Save** is disabled while a save is in progress, so a double tap can't save twice.
 - On a new form, **Save** is always shown, since an untouched copy of last time is a valid entry. On an existing entry, the bottom bar with **Save** only appears once something differs from what's saved, and disappears again if the change is undone.
-- Forms use the browser's built-in validation. Required values (weight and reps, reps, or duration, depending on the exercise; every cardio field; the weigh-in) must be filled in, nothing except added weight can be negative, and reps, seconds, level, and steps must be whole numbers. If anything is invalid, Save doesn't go through: the browser focuses the first invalid field with its message, and every invalid field is outlined in red.
+- Forms use the browser's built-in validation. Required values (weight and reps, reps, or duration, depending on the exercise; every cardio field; the weigh-in) must be filled in, nothing except added weight can be negative, reps, seconds, and level must be whole numbers, and levels go from 1 to 25. Each interval must start after the one above it and before the session ends. If anything is invalid, Save doesn't go through: the browser focuses the first invalid field with its message, and every invalid field is outlined in red.
 - After saving or deleting, the app goes back to the feed already in your history, leaving the form ahead of it, so the back gesture leaves the app instead of reopening the form. The in-app back arrow works like the back gesture.
 - If a save fails, a red banner stays on screen and the form keeps what you entered.
 - Unsaved edits stay with the form's place in history. Leaving a form, for example through its Last time box, and coming back with back, forward, or a reload restores them. Saving or deleting clears them, so going forward to a form you saved starts it fresh.
@@ -108,8 +111,8 @@ The schema is in `migrations/`. Every table is `STRICT`, so SQLite rejects value
 - **Images:** each exercise has at most one photo and one icon. Both are WebP: the photo at most 2212 px on its longest side, and the icon 256 px. They live in their own table so queries over `exercises` never pull image data. The app serves an image with a long cache lifetime and its `created_at` in the URL, so it downloads once and a replacement shows right away.
 - **Notes:** exercise notes describe the exercise itself, mostly for Claude. Entry notes describe one session, and day notes the whole day.
 - **Entries:** an entry is one exercise done on one day. Picking the same exercise again later that day starts a second entry. Saving an entry replaces all of its sets.
-- **Stairstepper:** records duration, level, and steps. If the level changes during a session, record the level used for most of it.
-- **Treadmill:** records duration, distance, speed, and incline.
+- **Cardio:** a session records its duration and its intervals, each with a start in seconds and the machine's settings from then on. An interval runs until the next one starts, and the last until the session ends. The stairstepper records the level, and the treadmill speed and incline.
+- **Steps and distance** aren't stored. The app works them out from the intervals: distance from speed, and steps from the level's step rate on the gym's Matrix ClimbMill, which is 24 steps per minute at level 1, 6 more per level up to 138 at level 20, then 143, 148, 153, 158, and 162 at level 25.
 
 ## Stack
 

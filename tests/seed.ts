@@ -42,31 +42,29 @@ export function seed(db: DatabaseSync) {
   for (const [exerciseId, offset, sets, notes = ""] of ENTRIES) {
     createEntry(db, { exerciseId, day: isoDay(offset), notes, sets });
   }
-  const none = { distance: null, speed: null, incline: null, level: null, steps: null };
+  const level = (start: number, level: number) => ({ start, level, speed: null, incline: null });
   createCardio(db, {
-    ...none,
     machine: "treadmill",
     day: isoDay(-9),
     duration: 1200,
-    distance: 1.1,
-    speed: 3.3,
-    incline: 10,
+    intervals: [{ start: 0, level: null, speed: 3.3, incline: 10 }],
     notes: "",
   });
-  for (const [offset, duration, steps] of [
-    [-4, 1200, 1480],
-    [-2, 1500, 1870],
-  ]) {
-    createCardio(db, {
-      ...none,
-      machine: "stairstepper",
-      day: isoDay(offset),
-      duration,
-      level: 8,
-      steps,
-      notes: "",
-    });
-  }
+  createCardio(db, {
+    machine: "stairstepper",
+    day: isoDay(-4),
+    duration: 1200,
+    intervals: [level(0, 8)],
+    notes: "",
+  });
+  // 10 minutes at level 8 and 15 at level 10, which comes to 1,830 steps.
+  createCardio(db, {
+    machine: "stairstepper",
+    day: isoDay(-2),
+    duration: 1500,
+    intervals: [level(0, 8), level(600, 10)],
+    notes: "",
+  });
   for (const [offset, weight] of [
     [-9, 183.2],
     [-7, 182.8],

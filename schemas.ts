@@ -29,30 +29,43 @@ export function entryInput(kind: Kind) {
   return z.object({ exerciseId: z.int(), day, notes, sets: z.array(setFor[kind]).min(1) });
 }
 
-export const cardioInput = z.discriminatedUnion("machine", [
-  z.object({
-    machine: z.literal("stairstepper"),
-    day,
-    duration: z.int().positive(),
-    level: count,
-    steps: count,
-    distance: z.null(),
+// A machine decides which settings its intervals record. Levels are the ClimbMill's 1 to 25.
+const intervalFor = {
+  stairstepper: z.object({
+    start: count,
+    level: z.int().min(1).max(25),
     speed: z.null(),
     incline: z.null(),
-    notes,
   }),
-  z.object({
-    machine: z.literal("treadmill"),
+  treadmill: z.object({ start: count, level: z.null(), speed: amount, incline: amount }),
+};
+
+function cardioFor<M extends keyof typeof intervalFor>(machine: M) {
+  return z.object({
+    machine: z.literal(machine),
     day,
     duration: z.int().positive(),
-    level: z.null(),
-    steps: z.null(),
-    distance: amount,
-    speed: amount,
-    incline: amount,
+    intervals: z.array(intervalFor[machine]).min(1),
     notes,
-  }),
-]);
+  });
+}
+
+export const cardioInput = z
+  .discriminatedUnion("machine", [cardioFor("stairstepper"), cardioFor("treadmill")])
+  .refine(
+    ({ duration, intervals }) => {
+      const starts = intervals.map((interval) => interval.start);
+      return (
+        starts[0] === 0 &&
+        starts.every((start, i) => i === 0 || start > starts[i - 1]) &&
+        (starts.at(-1) ?? 0) < duration
+      );
+    },
+    {
+      message: "Intervals must start at 0 and go in order, all before the session ends",
+      path: ["intervals"],
+    },
+  );
 
 export const weighInInput = z.object({ day, weight: z.number().positive(), notes });
 
@@ -62,6 +75,7 @@ export type ExerciseInput = z.infer<typeof exerciseInput>;
 export type EntrySet = { weight: number | null; reps: number | null; duration: number | null };
 export type EntryInput = { exerciseId: number; day: string; notes: string; sets: EntrySet[] };
 export type CardioInput = z.infer<typeof cardioInput>;
+export type CardioInterval = CardioInput["intervals"][number];
 export type WeighInInput = z.infer<typeof weighInInput>;
 
 export type ImageKind = "icon" | "photo";

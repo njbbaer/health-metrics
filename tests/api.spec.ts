@@ -140,32 +140,37 @@ test("entries are replaced and deleted", async () => {
   expect((await send("GET", "/api/data")).body.entries).toEqual([]);
 });
 
-test("cardio fields must match the machine", async () => {
+test("cardio intervals must match the machine and go in order", async () => {
   const send = client();
+  const level = (start: number, level: number) => ({ start, level, speed: null, incline: null });
   const stairs = {
     machine: "stairstepper",
     day,
     duration: 1500,
-    level: 8,
-    steps: 1870,
-    distance: null,
-    speed: null,
-    incline: null,
+    intervals: [level(0, 8), level(600, 10)],
     notes: "",
   };
   const treadmill = {
     ...stairs,
     machine: "treadmill",
-    level: null,
-    steps: null,
-    distance: 1.1,
-    speed: 3.3,
-    incline: 10,
+    intervals: [{ start: 0, level: null, speed: 3.3, incline: 10 }],
   };
   const { status, body: created } = await send("POST", "/api/cardio", stairs);
   expect(status).toBe(201);
-  expect((await send("POST", "/api/cardio", { ...stairs, speed: 3.3 })).status).toBe(400);
-  expect((await send("POST", "/api/cardio", { ...treadmill, distance: null })).status).toBe(400);
+  for (const intervals of [
+    [],
+    [level(60, 8)],
+    [level(0, 8), level(600, 10), level(600, 9)],
+    [level(0, 8), level(600, 10), level(300, 9)],
+    [level(0, 8), level(1500, 10)],
+    [level(0, 0)],
+    [level(0, 26)],
+    [{ ...level(0, 8), speed: 3.3 }],
+    treadmill.intervals,
+    "x",
+  ]) {
+    expect((await send("POST", "/api/cardio", { ...stairs, intervals })).status).toBe(400);
+  }
   expect((await send("POST", "/api/cardio", { ...stairs, duration: 0 })).status).toBe(400);
   expect(await send("PUT", `/api/cardio/${created.id}`, treadmill)).toEqual({
     status: 200,

@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import type {
   Cardio,
   CardioInput,
+  CardioInterval,
   Entry,
   EntryInput,
   EntrySet,
@@ -72,9 +73,10 @@ const ENTRY = `SELECT id, exercise_id AS exerciseId, day, coalesce(notes, '') AS
   created_at AS createdAt FROM entries`;
 const SET =
   "SELECT entry_id AS entryId, weight_lb AS weight, reps, duration_s AS duration FROM sets";
-const CARDIO = `SELECT id, machine, day, duration_s AS duration, level, steps, distance_mi AS distance,
-  speed_mph AS speed, incline_pct AS incline, coalesce(notes, '') AS notes, created_at AS createdAt
-  FROM cardio`;
+const CARDIO = `SELECT id, machine, day, duration_s AS duration, coalesce(notes, '') AS notes,
+  created_at AS createdAt FROM cardio`;
+const INTERVAL = `SELECT cardio_id AS cardioId, start_s AS start, level, speed_mph AS speed,
+  incline_pct AS incline FROM cardio_intervals`;
 const WEIGH_IN = `SELECT id, day, weight_lb AS weight, coalesce(notes, '') AS notes,
   created_at AS createdAt FROM weigh_ins`;
 
@@ -84,6 +86,11 @@ export function loadData(db: DatabaseSync): Data {
   })[];
   const setsByEntry = Map.groupBy(sets, (set) => set.entryId);
   const entries = db.prepare(`${ENTRY} ORDER BY day, id`).all() as Omit<Entry, "sets">[];
+  const intervals = db
+    .prepare(`${INTERVAL} ORDER BY cardio_id, start_s`)
+    .all() as (CardioInterval & { cardioId: number })[];
+  const intervalsByCardio = Map.groupBy(intervals, (interval) => interval.cardioId);
+  const cardio = db.prepare(`${CARDIO} ORDER BY day, id`).all() as Omit<Cardio, "intervals">[];
   const dayNotes = db.prepare("SELECT day, notes FROM day_notes").all() as {
     day: string;
     notes: string;
@@ -94,7 +101,10 @@ export function loadData(db: DatabaseSync): Data {
       ...entry,
       sets: withoutEntryId(setsByEntry.get(entry.id)),
     })),
-    cardio: db.prepare(`${CARDIO} ORDER BY day, id`).all() as Cardio[],
+    cardio: cardio.map(
+      (session) =>
+        ({ ...session, intervals: withoutCardioId(intervalsByCardio.get(session.id)) }) as Cardio,
+    ),
     weighIns: db.prepare(`${WEIGH_IN} ORDER BY day, id`).all() as WeighIn[],
     dayNotes: Object.fromEntries(dayNotes.map(({ day, notes }) => [day, notes])),
   };
@@ -102,6 +112,14 @@ export function loadData(db: DatabaseSync): Data {
 
 function withoutEntryId(sets: (EntrySet & { entryId: number })[] = []): EntrySet[] {
   return sets.map(({ weight, reps, duration }) => ({ weight, reps, duration }));
+}
+
+function withoutCardioId(
+  intervals: (CardioInterval & { cardioId: number })[] = [],
+): CardioInterval[] {
+  return intervals.map(
+    ({ start, level, speed, incline }) => ({ start, level, speed, incline }) as CardioInterval,
+  );
 }
 
 export function getExercise(db: DatabaseSync, id: number) {
@@ -199,42 +217,49 @@ export function deleteEntry(db: DatabaseSync, id: number) {
   return db.prepare("DELETE FROM entries WHERE id = ?").run(id).changes > 0;
 }
 
-function getCardio(db: DatabaseSync, id: number) {
-  return db.prepare(`${CARDIO} WHERE id = ?`).get(id) as Cardio | undefined;
-}
-
-function cardioValues(cardio: CardioInput) {
-  return [
-    cardio.machine,
-    cardio.day,
-    cardio.duration,
-    cardio.level,
-    cardio.steps,
-    cardio.distance,
-    cardio.speed,
-    cardio.incline,
-    cardio.notes || null,
-  ];
+function getCardio(db: DatabaseSync, id: number): Cardio | undefined {
+  const session = db.prepare(`${CARDIO} WHERE id = ?`).get(id) as
+    | Omit<Cardio, "intervals">
+    | undefined;
+  if (!session) return undefined;
+  const intervals = db
+    .prepare(`${INTERVAL} WHERE cardio_id = ? ORDER BY start_s`)
+    .all(id) as (CardioInterval & { cardioId: number })[];
+  return { ...session, intervals: withoutCardioId(intervals) } as Cardio;
 }
 
 export function createCardio(db: DatabaseSync, cardio: CardioInput) {
-  const { lastInsertRowid } = db
-    .prepare(
-      `INSERT INTO cardio (machine, day, duration_s, level, steps, distance_mi, speed_mph,
-        incline_pct, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .run(...cardioValues(cardio));
-  return getCardio(db, Number(lastInsertRowid)) as Cardio;
+  return transaction(db, () => {
+    const { lastInsertRowid } = db
+      .prepare("INSERT INTO cardio (machine, day, duration_s, notes) VALUES (?, ?, ?, ?)")
+      .run(cardio.machine, cardio.day, cardio.duration, cardio.notes || null);
+    const id = Number(lastInsertRowid);
+    insertIntervals(db, id, cardio.intervals);
+    return getCardio(db, id) as Cardio;
+  });
 }
 
+/** Replaces a cardio session, including all of its intervals. */
 export function updateCardio(db: DatabaseSync, id: number, cardio: CardioInput) {
-  const { changes } = db
-    .prepare(
-      `UPDATE cardio SET machine = ?, day = ?, duration_s = ?, level = ?, steps = ?,
-        distance_mi = ?, speed_mph = ?, incline_pct = ?, notes = ? WHERE id = ?`,
-    )
-    .run(...cardioValues(cardio), id);
-  return changes ? getCardio(db, id) : undefined;
+  return transaction(db, () => {
+    const { changes } = db
+      .prepare("UPDATE cardio SET machine = ?, day = ?, duration_s = ?, notes = ? WHERE id = ?")
+      .run(cardio.machine, cardio.day, cardio.duration, cardio.notes || null, id);
+    if (!changes) return undefined;
+    db.prepare("DELETE FROM cardio_intervals WHERE cardio_id = ?").run(id);
+    insertIntervals(db, id, cardio.intervals);
+    return getCardio(db, id);
+  });
+}
+
+function insertIntervals(db: DatabaseSync, cardioId: number, intervals: CardioInterval[]) {
+  const insert = db.prepare(
+    `INSERT INTO cardio_intervals (cardio_id, start_s, level, speed_mph, incline_pct)
+      VALUES (?, ?, ?, ?, ?)`,
+  );
+  for (const { start, level, speed, incline } of intervals) {
+    insert.run(cardioId, start, level, speed, incline);
+  }
 }
 
 export function deleteCardio(db: DatabaseSync, id: number) {

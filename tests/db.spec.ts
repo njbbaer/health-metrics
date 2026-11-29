@@ -1,6 +1,7 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { expect, test } from "@playwright/test";
 import {
   createCardio,
@@ -32,7 +33,7 @@ test("migrations run once, and a reopened database keeps its data", () => {
     db.close();
 
     const reopened = openDb(path);
-    expect(reopened.prepare("PRAGMA user_version").get()).toEqual({ user_version: 1 });
+    expect(reopened.prepare("PRAGMA user_version").get()).toEqual({ user_version: 2 });
     expect(loadData(reopened).exercises.map((e) => e.name)).toEqual(["Bicep Curl"]);
     reopened.close();
   } finally {
@@ -109,32 +110,71 @@ test("an entry needs an existing exercise", () => {
   ).toThrow(/FOREIGN KEY constraint/);
 });
 
-test("cardio sessions are created, updated, and deleted", () => {
+test("saving a cardio session replaces its intervals, and deleting removes them", () => {
   const db = openDb(":memory:");
+  const level = (start: number, level: number) => ({ start, level, speed: null, incline: null });
   const session = createCardio(db, {
     machine: "stairstepper",
     day: "2026-11-27",
     duration: 1500,
-    level: 8,
-    steps: 1870,
-    distance: null,
-    speed: null,
-    incline: null,
+    intervals: [level(0, 8), level(600, 10)],
     notes: "",
   });
+  expect(session.intervals).toEqual([level(0, 8), level(600, 10)]);
+
   const treadmill = {
     ...session,
-    machine: "treadmill",
-    level: null,
-    steps: null,
-    distance: 1.1,
-    speed: 3.3,
-    incline: 10,
-  } as const;
+    machine: "treadmill" as const,
+    intervals: [{ start: 0, level: null, speed: 3.3, incline: 10 }],
+  };
   expect(updateCardio(db, session.id, treadmill)).toEqual(treadmill);
   expect(loadData(db).cardio).toEqual([treadmill]);
+  expect(db.prepare("SELECT count(*) AS n FROM cardio_intervals").get()).toEqual({ n: 1 });
+
   expect(deleteCardio(db, session.id)).toBe(true);
   expect(loadData(db).cardio).toEqual([]);
+  expect(db.prepare("SELECT count(*) AS n FROM cardio_intervals").get()).toEqual({ n: 0 });
+  expect(updateCardio(db, session.id, treadmill)).toBeUndefined();
+});
+
+test("cardio sessions from before intervals become one interval each", () => {
+  const dir = mkdtempSync(join(tmpdir(), "health-metrics-"));
+  try {
+    const path = join(dir, "health.db");
+    const old = new DatabaseSync(path);
+    old.exec(readFileSync(new URL("../migrations/001-initial.sql", import.meta.url), "utf8"));
+    old.exec(`PRAGMA user_version = 1;
+      INSERT INTO cardio (machine, day, duration_s, level, steps, notes)
+        VALUES ('stairstepper', '2026-11-27', 2100, 7, 2076, 'Easy');
+      INSERT INTO cardio (machine, day, duration_s, distance_mi, speed_mph, incline_pct)
+        VALUES ('treadmill', '2026-11-28', 3600, 5.67, 6, 0);`);
+    old.close();
+
+    const db = openDb(path);
+    expect(loadData(db).cardio).toEqual([
+      {
+        id: 1,
+        machine: "stairstepper",
+        day: "2026-11-27",
+        duration: 2100,
+        intervals: [{ start: 0, level: 7, speed: null, incline: null }],
+        notes: "Easy",
+        createdAt: expect.any(String),
+      },
+      {
+        id: 2,
+        machine: "treadmill",
+        day: "2026-11-28",
+        duration: 3600,
+        intervals: [{ start: 0, level: null, speed: 6, incline: 0 }],
+        notes: "",
+        createdAt: expect.any(String),
+      },
+    ]);
+    db.close();
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
 });
 
 test("weigh-ins are created, updated, and deleted", () => {

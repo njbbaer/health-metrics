@@ -31,7 +31,6 @@ test("create an exercise and log it", async ({ page }) => {
 
 test("log cardio and a weigh-in", async ({ page }) => {
   await go(page, "/cardio/new");
-  await page.getByLabel("steps", { exact: true }).fill("1900");
   await page.getByRole("button", { name: "Save" }).click();
   await arrive(page, "/");
   await go(page, "/weigh-ins/new");
@@ -39,7 +38,7 @@ test("log cardio and a weigh-in", async ({ page }) => {
   await page.getByRole("button", { name: "Save" }).click();
   await arrive(page, "/");
   const today = todaySection(page);
-  await expect(today).toContainText("1,900 steps");
+  await expect(today).toContainText("1,830 steps");
   await expect(today).toContainText("181.8 lb");
 });
 

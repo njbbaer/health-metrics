@@ -207,7 +207,8 @@ function pickerPage() {
 // The parts the Exercise, Cardio, and Weigh-in screens share. Each screen adds `values()`, what
 // Save stores; `fill()`, which fills the form from its record or, on a new form, from last time;
 // `history()`, the records its Last time box picks from; and `parts()`, which formats a record as
-// pills. `keep` names the screen's own state that's kept with its history entry.
+// pills. `keep` names the screen's own state that's kept with its history entry. Exercise and
+// Cardio keep their list of sets or intervals in `rows`.
 function formPage({ record, collection, path, keep }, screen) {
   const base = {
     record,
@@ -218,7 +219,7 @@ function formPage({ record, collection, path, keep }, screen) {
     dirty: false,
     saving: false,
     error: "",
-    // What the next tap confirms: "delete" for the entry, or a set's key for that set.
+    // What the next tap confirms: "delete" for the entry, or a row's key for that row.
     armed: null,
     done: false,
 
@@ -230,7 +231,7 @@ function formPage({ record, collection, path, keep }, screen) {
       if (!kept) this.fill();
     },
     restore(kept) {
-      Object.assign(this, kept);
+      Object.assign(this, kept, kept.rows ? { rows: kept.rows.map(keyed) } : {});
     },
     // Unsaved edits, or null once saved or deleted.
     formState() {
@@ -274,7 +275,19 @@ function formPage({ record, collection, path, keep }, screen) {
     },
     bump(target, field, dir) {
       const next = Math.round(((Number(target[field.key]) || 0) + dir * field.step) * 100) / 100;
-      target[field.key] = field.signed ? next : Math.max(0, next);
+      target[field.key] = field.signed
+        ? next
+        : Math.min(field.max ?? Infinity, Math.max(field.min ?? 0, next));
+      this.touch();
+    },
+    // The first tap arms a row's remove button and the second removes the row.
+    removeRow(i) {
+      const key = this.rows[i].key;
+      if (this.armed !== key) {
+        this.armed = key;
+        return;
+      }
+      this.rows.splice(i, 1);
       this.touch();
     },
     async save() {
@@ -313,8 +326,9 @@ function formPage({ record, collection, path, keep }, screen) {
   return Object.defineProperties(base, Object.getOwnPropertyDescriptors(screen));
 }
 
-// `step` is the −/+ increment, and `whole` fields only take whole numbers. Added weight is
-// optional and can go below zero, which means assist from an assisted machine.
+// `step` is the −/+ increment, and `whole` fields only take whole numbers. Values can't go below
+// `min`, which is 0 unless given, or above `max`. Added weight is optional and can go below zero,
+// which means assist from an assisted machine.
 const ADDED_WEIGHT = { key: "weight", label: "added lb", step: 5, optional: true, signed: true };
 
 const SET_FIELDS = {
@@ -337,9 +351,9 @@ function storedSets(sets, kind) {
 
 let rowKey = 0;
 
-function keyed(set) {
+function keyed(row) {
   rowKey += 1;
-  return { ...set, key: rowKey };
+  return { ...row, key: rowKey };
 }
 
 function emptySet() {
@@ -367,9 +381,6 @@ function exercisePage(route) {
       editBusy: false,
       editError: "",
 
-      restore(kept) {
-        Object.assign(this, kept, { rows: kept.rows.map(keyed) });
-      },
       history() {
         return db.entries.filter((e) => e.exerciseId === exercise.id);
       },
@@ -401,16 +412,6 @@ function exercisePage(route) {
         this.$nextTick(() =>
           this.$refs.addSet?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
         );
-      },
-      // The first tap arms a set's remove button and the second removes the set.
-      removeRow(i) {
-        const key = this.rows[i].key;
-        if (this.armed !== key) {
-          this.armed = key;
-          return;
-        }
-        this.rows.splice(i, 1);
-        this.touch();
       },
 
       openEdit() {
@@ -493,67 +494,86 @@ function exercisePage(route) {
   );
 }
 
-// Fields without a `step` are typed in rather than stepped.
 const MINUTES = { key: "minutes", label: "minutes", step: 1 };
 
-const CARDIO_FIELDS = {
-  stairstepper: [
-    MINUTES,
-    { key: "level", label: "level", step: 1, whole: true },
-    { key: "steps", label: "steps", whole: true },
-  ],
+const INTERVAL_FIELDS = {
+  stairstepper: [{ key: "level", label: "level", step: 1, whole: true, min: 1, max: 25 }],
   treadmill: [
-    MINUTES,
     { key: "speed", label: "mph", step: 0.1 },
     { key: "incline", label: "incline %", step: 0.5 },
-    { key: "distance", label: "distance (mi)" },
   ],
 };
+
+function seconds(minutes) {
+  return Math.round(num(minutes) * 60);
+}
+
+// An interval as the form edits it, with its start in minutes.
+function intervalRow({ start, level, speed, incline }) {
+  return keyed({ minute: start / 60, level, speed, incline });
+}
 
 function cardioPage(route) {
   const db = getData();
   const record = route.id ? db.cardio.find((c) => c.id === route.id) : null;
 
   return formPage(
-    { record, collection: "cardio", path: "/cardio", keep: ["machine", "form"] },
+    { record, collection: "cardio", path: "/cardio", keep: ["machine", "form", "rows"] },
     {
       machines: MACHINES,
       machine: record ? record.machine : (newest(db.cardio)?.machine ?? "stairstepper"),
+      durationField: MINUTES,
       form: {},
+      rows: [],
       get fields() {
-        return CARDIO_FIELDS[this.machine];
+        return INTERVAL_FIELDS[this.machine];
       },
       history() {
         return db.cardio.filter((c) => c.machine === this.machine);
       },
       parts: cardioParts,
-      // Duration, level, speed, and incline carry over from last time; steps and distance don't.
+      // The duration and intervals carry over from last time on the same machine.
       fill() {
         const own = record?.machine === this.machine ? record : null;
         const src = own ?? this.last;
-        this.form = {
-          minutes: src ? src.duration / 60 : null,
-          level: src?.level ?? null,
-          speed: src?.speed ?? null,
-          incline: src?.incline ?? null,
-          steps: own?.steps ?? null,
-          distance: own?.distance ?? null,
-        };
+        this.form = { minutes: src ? src.duration / 60 : null };
+        this.rows = src
+          ? src.intervals.map(intervalRow)
+          : [intervalRow({ start: 0, level: null, speed: null, incline: null })];
       },
       values() {
-        const f = this.form;
         const stairs = this.machine === "stairstepper";
         return {
           machine: this.machine,
           day: this.day,
-          duration: Math.round(num(f.minutes) * 60),
-          level: stairs ? num(f.level) : null,
-          steps: stairs ? num(f.steps) : null,
-          speed: stairs ? null : num(f.speed),
-          incline: stairs ? null : num(f.incline),
-          distance: stairs ? null : num(f.distance),
+          duration: seconds(this.form.minutes),
+          intervals: this.rows.map((row) => ({
+            start: seconds(row.minute),
+            level: stairs ? num(row.level) : null,
+            speed: stairs ? null : num(row.speed),
+            incline: stairs ? null : num(row.incline),
+          })),
           notes: this.notes,
         };
+      },
+      // A new interval keeps the settings of the one before it, and its start is typed in.
+      addInterval() {
+        this.rows.push(keyed({ ...this.rows[this.rows.length - 1], minute: null }));
+        this.touch();
+        this.$nextTick(() =>
+          [...this.$refs.intervals.querySelectorAll("[data-start]")].at(-1).focus(),
+        );
+      },
+      // Why an interval's start is invalid, or "" when it's fine. Starts are compared in whole
+      // seconds, as they're saved. The first interval always starts at 0.
+      startProblem(i) {
+        if (num(this.rows[i].minute) === null) return "";
+        const start = seconds(this.rows[i].minute);
+        if (start <= seconds(this.rows[i - 1].minute)) return "Start after the interval above.";
+        if (num(this.form.minutes) !== null && start >= seconds(this.form.minutes)) {
+          return "Start before the session ends.";
+        }
+        return "";
       },
       machineChanged() {
         this.refreshLast();

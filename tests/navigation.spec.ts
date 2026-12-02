@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { arrive, go, ready } from "./helpers.ts";
+import { arrive, fillFirstSet, go, ready } from "./helpers.ts";
 
 /** Whether the visible screen's scrolling area is scrolled to `top`. */
 function scrolledTo(top: number) {
@@ -24,6 +24,7 @@ test("back arrow returns to the previous page", async ({ page }) => {
 
 test("back after save leaves the app", async ({ page }) => {
   await openLatPulldownFromFeed(page);
+  await fillFirstSet(page);
   await page.getByRole("button", { name: "Save" }).click();
   await arrive(page, "/");
   await page.goBack();
@@ -32,6 +33,7 @@ test("back after save leaves the app", async ({ page }) => {
 
 test("history does not pile up", async ({ page }) => {
   await openLatPulldownFromFeed(page);
+  await fillFirstSet(page);
   await page.getByRole("button", { name: "Save" }).click();
   await arrive(page, "/");
   await page.getByRole("link", { name: "Add" }).click();
@@ -69,6 +71,7 @@ test("scroll position is restored", async ({ page }) => {
 
   await page.getByRole("link", { name: "Seated Cable Row" }).click();
   await arrive(page, /^\/entries\/new\?exercise=\d+$/);
+  await fillFirstSet(page);
   await page.getByRole("button", { name: "Save" }).click();
   await arrive(page, "/");
   await page.waitForFunction(scrolledTo, 700);
@@ -90,13 +93,13 @@ test("unsaved edits survive a detour", async ({ page }) => {
   const weight = page.getByLabel("Set 1 lb", { exact: true });
   await page.getByRole("button", { name: "+", exact: true }).first().click();
   await page.getByRole("button", { name: "+ Add set" }).click();
-  await expect(weight).toHaveValue("155");
+  await expect(weight).toHaveValue("5");
   await page.getByRole("link", { name: /^Last time/ }).click();
   await arrive(page, /^\/entries\/\d+$/);
   await page.getByRole("link", { name: "Back" }).click();
   await arrive(page, "/entries/new?exercise=1");
-  await expect(weight).toHaveValue("155");
-  await expect(page.getByRole("button", { name: "Remove set" })).toHaveCount(5);
+  await expect(weight).toHaveValue("5");
+  await expect(page.getByRole("button", { name: "Remove set" })).toHaveCount(2);
 });
 
 test("unsaved edits survive a reload", async ({ page }) => {

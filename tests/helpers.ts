@@ -17,6 +17,12 @@ export async function arrive(page: Page, path: string | RegExp) {
   });
 }
 
+/** Fills in the first set on a new entry for a weighted exercise. */
+export async function fillFirstSet(page: Page) {
+  await page.getByLabel("Set 1 lb", { exact: true }).fill("100");
+  await page.getByLabel("Set 1 reps", { exact: true }).fill("10");
+}
+
 export async function setDate(page: Page, daysAgo: number) {
   await page.evaluate((n) => {
     const el = document.querySelector<HTMLInputElement>("input[type=date]");

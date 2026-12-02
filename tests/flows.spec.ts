@@ -1,16 +1,21 @@
 import { expect, test } from "./fixtures.ts";
-import { arrive, go, ready, setDate, todaySection } from "./helpers.ts";
+import { arrive, fillFirstSet, go, ready, setDate, todaySection } from "./helpers.ts";
 
-test("repeat last entry with an extra set", async ({ page }) => {
+test("log an entry one set at a time", async ({ page }) => {
   await go(page, "/entries/new?exercise=1");
-  await page.getByRole("button", { name: "+", exact: true }).first().click();
+  await expect(page.getByRole("button", { name: "Remove set" })).toHaveCount(1);
+  const weight = page.getByLabel("Set 1 lb", { exact: true });
+  await expect(weight).toHaveValue("");
+  await weight.fill("150");
+  await page.getByLabel("Set 1 reps", { exact: true }).fill("10");
   await page.getByRole("button", { name: "+ Add set" }).click();
+  await page.getByLabel("Set 2 reps", { exact: true }).fill("9");
   await page.getByRole("button", { name: "Save" }).click();
   await arrive(page, "/");
   const today = todaySection(page);
   await expect(today).toContainText("Lat Pulldown");
-  await expect(today.getByText("155×10", { exact: true })).toHaveCount(1);
-  await expect(today.getByText("130×8", { exact: true })).toHaveCount(2);
+  await expect(today.getByText("150×10", { exact: true })).toHaveCount(1);
+  await expect(today.getByText("150×9", { exact: true })).toHaveCount(1);
 });
 
 test("add lists everything by when it was last done, and search covers it all", async ({
@@ -67,6 +72,7 @@ test("log cardio and a weigh-in", async ({ page }) => {
 test("each day lists what was logged last first", async ({ page }) => {
   for (const path of ["/entries/new?exercise=1", "/weigh-ins/new", "/entries/new?exercise=3"]) {
     await go(page, path);
+    if (path.startsWith("/entries/")) await fillFirstSet(page);
     await page.getByRole("button", { name: "Save" }).click();
     await arrive(page, "/");
   }

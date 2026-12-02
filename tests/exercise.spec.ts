@@ -6,7 +6,7 @@ import { arrive, box, go, image, ready, setDate } from "./helpers.ts";
 const TRASH = /^(Remove set|Tap again to remove)$/;
 
 test("tapping a number selects it", async ({ page }) => {
-  await go(page, "/entries/new?exercise=1");
+  await go(page, "/entries/10");
   const weight = page.getByLabel("Set 1 lb", { exact: true });
   const reps = page.getByLabel("Set 1 reps", { exact: true });
   await expect(weight).toHaveValue("150");
@@ -24,8 +24,6 @@ test("invalid values block save", async ({ page }) => {
   await go(page, "/entries/new?exercise=1");
   await page.getByLabel("Set 1 reps", { exact: true }).click();
   await page.keyboard.type("8.5");
-  const emptied = page.getByLabel("Set 2 lb", { exact: true });
-  await emptied.fill("");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.locator("main input:user-invalid")).toHaveCount(2);
   expect(page.url()).toMatch(/\/entries\/new\?exercise=1$/);
@@ -37,11 +35,12 @@ test("invalid values block save", async ({ page }) => {
     d.remove();
     return color;
   });
-  expect(await emptied.evaluate((e) => getComputedStyle(e).borderTopColor)).toBe(errorColor);
+  const empty = page.getByLabel("Set 1 lb", { exact: true });
+  expect(await empty.evaluate((e) => getComputedStyle(e).borderTopColor)).toBe(errorColor);
 });
 
 test("removing a set takes two taps", async ({ page }) => {
-  await go(page, "/entries/new?exercise=1");
+  await go(page, "/entries/10");
   const trash = page.getByRole("button", { name: TRASH });
   const armed = page.getByRole("button", { name: "Tap again to remove" });
   await expect(trash).toHaveCount(4);
@@ -57,16 +56,15 @@ test("removing a set takes two taps", async ({ page }) => {
 
 test("save is disabled with no sets", async ({ page }) => {
   await go(page, "/entries/new?exercise=7");
-  for (let i = 0; i < 3; i++) {
-    await page.getByRole("button", { name: "Remove set" }).first().click();
-    await page.getByRole("button", { name: "Tap again to remove" }).click();
-  }
+  await page.getByRole("button", { name: "Remove set" }).click();
+  await page.getByRole("button", { name: "Tap again to remove" }).click();
   await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
 });
 
 test("added weight of zero saves as null", async ({ page, db }) => {
   await go(page, "/entries/new?exercise=5");
   const added = page.getByLabel("Set 1 added lb", { exact: true });
+  await page.getByLabel("Set 1 reps", { exact: true }).fill("8");
   await page.getByRole("button", { name: "+", exact: true }).nth(1).click();
   await expect(added).toHaveValue("5");
   await page.getByRole("button", { name: "−", exact: true }).nth(1).click();
@@ -215,7 +213,8 @@ test("negative added weight for assist", async ({ page, db }) => {
   await go(page, "/entries/new?exercise=10");
   await expect(page.locator("main:visible").getByText("−50×10", { exact: true })).toBeVisible();
   const added = page.getByLabel("Set 1 added lb", { exact: true });
-  await expect(added).toHaveValue("-50");
+  await page.getByLabel("Set 1 reps", { exact: true }).fill("10");
+  await added.fill("-50");
   await page.getByRole("button", { name: "−", exact: true }).nth(1).click();
   await expect(added).toHaveValue("-55");
   await page.getByRole("button", { name: "Save" }).click();
@@ -226,7 +225,7 @@ test("negative added weight for assist", async ({ page, db }) => {
   const dip = loadData(db)
     .entries.filter((e) => e.exerciseId === 10)
     .at(-1);
-  expect(dip?.sets.map((s) => s.weight)).toEqual([-55, -50, -50]);
+  expect(dip?.sets.map((s) => s.weight)).toEqual([-55]);
 });
 
 test("empty added weight shows a faded zero", async ({ page }) => {

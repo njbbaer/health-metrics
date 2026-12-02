@@ -232,7 +232,7 @@ function addPage() {
 
 // The parts the Exercise, Cardio, and Weigh-in screens share. Each screen adds the `title` and
 // `glyph` its header shows; `values()`, what Save stores; `fill()`, which fills the form from its
-// record or, on a new form, from last time; `history()`, the records its Last time box picks
+// record or, on a new form, with where to start; `history()`, the records its Last time box picks
 // from; and `parts()`, which formats a record as pills. `keep` names the screen's own state
 // that's kept with its history entry. Exercise and Cardio keep their list of sets or intervals
 // in `rows`.
@@ -270,7 +270,7 @@ function formBase({ record, collection, path, keep }, screen) {
         ? null
         : JSON.parse(JSON.stringify(pick(this, ["day", "notes", "dirty", ...keep])));
     },
-    // A new record can always be saved, since an untouched copy of last time is valid.
+    // A new form always shows Save, and its required fields block saving until they're filled.
     get hasChanges() {
       if (!record) return true;
       const values = this.values();
@@ -427,8 +427,7 @@ function exercisePage(route) {
         return setParts(entry.sets, exercise.kind);
       },
       fill() {
-        const src = record ?? this.last;
-        this.rows = src ? src.sets.map(keyed) : [emptySet()];
+        this.rows = record ? record.sets.map(keyed) : [emptySet()];
       },
       values() {
         return {

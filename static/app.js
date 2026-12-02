@@ -370,7 +370,7 @@ const SET_FIELDS = {
     { key: "reps", label: "reps", step: 1, whole: true },
   ],
   bodyweight: [{ key: "reps", label: "reps", step: 1, whole: true }, ADDED_WEIGHT],
-  timed: [{ key: "duration", label: "seconds", step: 15, whole: true }, ADDED_WEIGHT],
+  timed: [{ key: "duration", label: "seconds", step: 5, whole: true }, ADDED_WEIGHT],
 };
 
 // Sets as they're stored. Added weight of 0 means none.

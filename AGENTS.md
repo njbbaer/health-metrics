@@ -37,6 +37,10 @@ Start with `PRAGMA foreign_keys = ON`. The CLI leaves it off, so deletes wouldn'
 - Names are "Equipment movement" in sentence case and singular, e.g. "Dumbbell hammer curl". Equipment is a word like barbell, dumbbell, trap bar, cable, or machine. The movement is its common name.
 - Brand, model, attachment, grip, seat setting, and bar weight go in the exercise's notes, in that order, as one comma-separated line with no period, e.g. "Matrix, feet 3, hips 1, back 5". The brand goes in the name when it's needed to tell apart two machines for the same movement.
 
+## Developing
+
+Start the dev server with `npm run dev` before working on the app, unless one is already running on port 8765.
+
 ## Deploying
 
 Pushing to `master` deploys to production. New migrations run when the app starts, against the real data. The `health_metrics` role in `~/homeworld` runs the container.

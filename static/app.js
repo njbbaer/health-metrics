@@ -411,9 +411,24 @@ function exercisePage(route) {
         return this.rows.length > 0;
       },
       // The exercise dialog's edits. An image is undefined when unchanged and null when removed.
-      draft: { name: "", notes: "" },
+      // `tips` is the list the dialog shows, with a null id on the ones Save adds, and `dismissed`
+      // holds the ids of the ones Save dismisses. `tip` is the text being typed for the next one.
+      draft: { name: "", notes: "", tips: [], dismissed: [], tip: "" },
       editBusy: false,
       editError: "",
+
+      // Tips are for next time, so a saved entry doesn't show them.
+      get tips() {
+        return record ? [] : exercise.tips;
+      },
+      async dismissTip(tip) {
+        try {
+          await request("DELETE", `/api/tips/${tip.id}`);
+          exercise.tips = exercise.tips.filter((t) => t.id !== tip.id);
+        } catch (error) {
+          this.error = `Couldn't dismiss the tip. ${problem(error)}`;
+        }
+      },
 
       history() {
         return db.entries.filter((e) => e.exerciseId === exercise.id);
@@ -449,6 +464,9 @@ function exercisePage(route) {
           photo: undefined,
           iconUrl: exercise.icon,
           photoUrl: exercise.photo,
+          tips: exercise.tips.map(keyed),
+          dismissed: [],
+          tip: "",
         };
         this.editError = "";
         this.$refs.nameInput.setCustomValidity("");
@@ -472,6 +490,15 @@ function exercisePage(route) {
           this.editBusy = false;
         }
       },
+      addDraftTip() {
+        const text = this.draft.tip.trim();
+        if (text) this.draft.tips.push(keyed({ id: null, text }));
+        this.draft.tip = "";
+      },
+      dismissDraftTip(tip) {
+        if (tip.id !== null) this.draft.dismissed.push(tip.id);
+        this.draft.tips = this.draft.tips.filter((t) => t.key !== tip.key);
+      },
       removeImage(kind) {
         this.draft[kind] = null;
         this.draft[`${kind}Url`] = null;
@@ -488,6 +515,7 @@ function exercisePage(route) {
           this.$refs.nameInput.reportValidity();
           return;
         }
+        this.addDraftTip();
         this.editBusy = true;
         // Each change is applied as soon as the server has it, so after a failure, saving again
         // only redoes what didn't save. The name goes first, so a duplicate is caught before any
@@ -508,6 +536,16 @@ function exercisePage(route) {
             } else if (this.draft[kind]) {
               Object.assign(exercise, await request("PUT", url, this.draft[kind]));
             }
+          }
+          for (const id of this.draft.dismissed) {
+            await request("DELETE", `/api/tips/${id}`);
+            exercise.tips = exercise.tips.filter((t) => t.id !== id);
+          }
+          for (const tip of this.draft.tips.filter((t) => t.id === null)) {
+            const url = `/api/exercises/${exercise.id}/tips`;
+            Object.assign(exercise, await request("POST", url, { text: tip.text }));
+            // Tips come back oldest first, so the one just added is last.
+            tip.id = exercise.tips.at(-1).id;
           }
           this.$refs.editDialog.close();
         } catch (error) {

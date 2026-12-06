@@ -1,5 +1,5 @@
-import type { Page } from "@playwright/test";
-import { getImage, loadData, setImage } from "../db.ts";
+import type { Locator, Page } from "@playwright/test";
+import { addTip, getImage, loadData, setImage } from "../db.ts";
 import { expect, test } from "./fixtures.ts";
 import { arrive, box, go, image, ready, setDate } from "./helpers.ts";
 
@@ -248,8 +248,110 @@ test("moving an entry later doesn't make it its own last time", async ({ page })
   await expect(last).toHaveAttribute("href", "/entries/1");
 });
 
+function tips(page: Page | Locator) {
+  return page.getByRole("list", { name: "Tips" }).getByRole("listitem");
+}
+
+test("tips show oldest first on a new entry, but not on a saved one", async ({ page, db }) => {
+  addTip(db, 1, "Go up 5 lb");
+  addTip(db, 1, "Pause at the bottom");
+  await go(page, "/entries/new?exercise=1");
+  await expect(tips(page)).toHaveText(["Go up 5 lb", "Pause at the bottom"]);
+  await go(page, "/entries/10");
+  await expect(page.getByRole("heading", { name: "Lat Pulldown" })).toBeVisible();
+  await expect(tips(page)).toHaveCount(0);
+});
+
+test("dismissing a tip hides it for good but keeps it", async ({ page, db }) => {
+  addTip(db, 1, "Go up 5 lb");
+  await go(page, "/entries/new?exercise=1");
+  await page.getByRole("button", { name: "Dismiss tip" }).click();
+  await expect(tips(page)).toHaveCount(0);
+  expect(db.prepare("SELECT dismissed_at FROM tips").get()).toEqual({
+    dismissed_at: expect.any(String),
+  });
+  await page.reload();
+  await ready(page);
+  await expect(page.getByRole("heading", { name: "Lat Pulldown" })).toBeVisible();
+  await expect(tips(page)).toHaveCount(0);
+});
+
+test("tips are added and dismissed in the edit dialog", async ({ page, db }) => {
+  addTip(db, 1, "Go up 5 lb");
+  let dialog = await openEdit(page, 1);
+  await expect(tips(dialog)).toHaveText(["Go up 5 lb"]);
+  await dialog.getByRole("button", { name: "Dismiss tip" }).click();
+  const newTip = dialog.getByLabel("New tip");
+  await newTip.fill("Pause at the bottom");
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await newTip.fill("Slow down");
+  await newTip.press("Enter");
+  await expect(dialog).toBeVisible();
+  await expect(tips(dialog)).toHaveText(["Pause at the bottom", "Slow down"]);
+  // Text left in the field is saved too.
+  await newTip.fill("Breathe");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  const saved = ["Pause at the bottom", "Slow down", "Breathe"];
+  await expect(tips(page)).toHaveText(saved);
+  expect(loadData(db).exercises[0].tips.map((t) => t.text)).toEqual(saved);
+
+  dialog = await openEdit(page, 1);
+  await expect(newTip).toHaveValue("");
+  await dialog.getByRole("button", { name: "Dismiss tip" }).first().click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(tips(page)).toHaveText(saved);
+});
+
+test("saving the dialog leaves alone tips added since it opened", async ({ page, db }) => {
+  const dialog = await openEdit(page, 1);
+  addTip(db, 1, "Added from chat");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  expect(loadData(db).exercises[0].tips.map((t) => t.text)).toEqual(["Added from chat"]);
+});
+
+test.describe("when the server fails", () => {
+  test.use({ expectedErrors: [/status of 500/] });
+
+  test("a failed dismissal keeps the tip and says so", async ({ page, db }) => {
+    addTip(db, 1, "Go up 5 lb");
+    await go(page, "/entries/new?exercise=1");
+    await page.route("**/api/tips/1", (route) =>
+      route.fulfill({ status: 500, json: { error: "Something went wrong" } }),
+    );
+    await page.getByRole("button", { name: "Dismiss tip" }).click();
+    await expect(page.getByRole("alert")).toHaveText(
+      "Couldn't dismiss the tip. Something went wrong",
+    );
+    await expect(tips(page)).toHaveText(["Go up 5 lb"]);
+  });
+});
+
 test.describe("when an upload fails", () => {
   test.use({ expectedErrors: [/status of 500/] });
+
+  test("saving tips again only adds the ones that didn't save", async ({ page, db }) => {
+    const dialog = await openEdit(page, 1);
+    for (const text of ["First", "Second"]) {
+      await dialog.getByLabel("New tip").fill(text);
+      await dialog.getByLabel("New tip").press("Enter");
+    }
+    let posts = 0;
+    await page.route("**/api/exercises/1/tips", (route) => {
+      posts += 1;
+      return posts === 2
+        ? route.fulfill({ status: 500, json: { error: "Something went wrong" } })
+        : route.continue();
+    });
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText(
+      "Couldn't save the exercise. Something went wrong",
+    );
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+    expect(loadData(db).exercises[0].tips.map((t) => t.text)).toEqual(["First", "Second"]);
+  });
 
   test("saving the exercise again only redoes what didn't save", async ({ page, db }) => {
     const icon = await image(page, "icon.png", 64, 64, "image/png");

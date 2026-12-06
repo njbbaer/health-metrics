@@ -4,6 +4,7 @@ import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { ZodError, z } from "zod";
 import {
+  addTip,
   createCardio,
   createEntry,
   createExercise,
@@ -13,6 +14,7 @@ import {
   deleteEntry,
   deleteImage,
   deleteWeighIn,
+  dismissTip,
   getExercise,
   getImage,
   loadData,
@@ -31,6 +33,7 @@ import {
   exerciseInput,
   exerciseUpdate,
   type ImageKind,
+  tipInput,
   weighInInput,
 } from "./schemas.ts";
 
@@ -54,6 +57,13 @@ export function api(db: DatabaseSync) {
   api.put("/exercises/:id{[0-9]+}", async (c) => {
     return c.json(found(updateExercise(db, id(c), exerciseUpdate.parse(await c.req.json()))));
   });
+
+  api.post("/exercises/:id{[0-9]+}/tips", async (c) => {
+    const { text } = tipInput.parse(await c.req.json());
+    found(getExercise(db, id(c)));
+    return c.json(addTip(db, id(c), text), 201);
+  });
+  api.delete("/tips/:id{[0-9]+}", (c) => deleted(c, dismissTip(db, id(c))));
 
   // An image's URL changes when it's replaced, so a URL with a version is kept for a year.
   const imagePath = "/exercises/:id{[0-9]+}/images/:kind{icon|photo}";

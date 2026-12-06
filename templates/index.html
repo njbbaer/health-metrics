@@ -163,6 +163,19 @@
 
             <main class="mx-auto max-w-md min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-6">
               <form id="record-form" class="space-y-4" @submit.prevent="save()">
+              <template x-if="r.name === 'entry'">
+                <ul x-show="tips.length" aria-label="Tips" class="space-y-2">
+                  <template x-for="tip in tips" :key="tip.id">
+                    <li class="flex items-start gap-3 rounded-box bg-base-200 pl-4 pr-1">
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mt-3.5 size-5 shrink-0 text-base-content/75"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
+                      <p class="flex-1 py-3" x-text="tip.text"></p>
+                      <button type="button" class="btn btn-ghost btn-square h-12 w-9 shrink-0 text-base-content/75" aria-label="Dismiss tip" @click="dismissTip(tip)">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                      </button>
+                    </li>
+                  </template>
+                </ul>
+              </template>
               <a x-show="last" :href="lastHref" class="block rounded-box bg-base-200 px-4 py-3 active:bg-base-300">
                 <div class="text-xs uppercase tracking-wide text-base-content/75">
                   Last time · <span x-text="last ? dayLabel(last.day) : ''"></span>
@@ -295,6 +308,24 @@
                       <span class="mb-1 block px-1 text-xs uppercase tracking-wide text-base-content/75">Note</span>
                       <textarea class="textarea w-full text-base" rows="3" x-model="draft.notes"></textarea>
                     </label>
+                    <div>
+                      <div class="mb-1 px-1 text-xs uppercase tracking-wide text-base-content/75">Tips</div>
+                      <ul x-show="draft.tips.length" aria-label="Tips" class="mb-2 space-y-2">
+                        <template x-for="tip in draft.tips" :key="tip.key">
+                          <li class="flex items-start gap-3 rounded-box bg-base-200 pl-4 pr-1">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mt-3.5 size-5 shrink-0 text-base-content/75"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
+                            <p class="flex-1 py-3" x-text="tip.text"></p>
+                            <button type="button" class="btn btn-ghost btn-square h-12 w-9 shrink-0 text-base-content/75" aria-label="Dismiss tip" @click="dismissDraftTip(tip)">
+                              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                            </button>
+                          </li>
+                        </template>
+                      </ul>
+                      <div class="join w-full">
+                        <input type="text" aria-label="New tip" placeholder="Add a tip for next time" class="input join-item w-full min-w-0 text-base" x-model="draft.tip" @keydown.enter.prevent="addDraftTip()">
+                        <button type="button" class="btn btn-neutral join-item" :disabled="!draft.tip.trim()" @click="addDraftTip()">Add</button>
+                      </div>
+                    </div>
                     <div>
                       <div class="mb-1 px-1 text-xs uppercase tracking-wide text-base-content/75">Icon</div>
                       <div class="flex items-center gap-2">

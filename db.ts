@@ -65,10 +65,12 @@ function transaction<T>(db: DatabaseSync, run: () => T): T {
 }
 
 // Columns are renamed to the names the frontend uses, and missing notes come back as "". An
-// entry's sets and a session's intervals come back in order as a JSON array.
+// exercise's tips, an entry's sets, and a session's intervals come back in order as a JSON array.
 const EXERCISE = `SELECT id, name, kind, coalesce(notes, '') AS notes,
   (SELECT created_at FROM exercise_images WHERE exercise_id = exercises.id AND kind = 'icon') AS icon,
-  (SELECT created_at FROM exercise_images WHERE exercise_id = exercises.id AND kind = 'photo') AS photo
+  (SELECT created_at FROM exercise_images WHERE exercise_id = exercises.id AND kind = 'photo') AS photo,
+  (SELECT json_group_array(json_object('id', tips.id, 'text', tips.text) ORDER BY tips.id)
+    FROM tips WHERE exercise_id = exercises.id AND dismissed_at IS NULL) AS tips
   FROM exercises`;
 const ENTRY = `SELECT id, exercise_id AS exerciseId, day, coalesce(notes, '') AS notes,
   created_at AS createdAt,
@@ -86,6 +88,10 @@ const WEIGH_IN = `SELECT id, day, weight_lb AS weight, coalesce(notes, '') AS no
 
 type Row = Record<string, SQLOutputValue>;
 
+function toExercise({ tips, ...exercise }: Row) {
+  return withImageUrls({ ...exercise, tips: JSON.parse(tips as string) } as Exercise);
+}
+
 function toEntry({ sets, ...entry }: Row) {
   return { ...entry, sets: JSON.parse(sets as string) } as Entry;
 }
@@ -100,7 +106,7 @@ export function loadData(db: DatabaseSync): Data {
     notes: string;
   }[];
   return {
-    exercises: (db.prepare(`${EXERCISE} ORDER BY id`).all() as Exercise[]).map(withImageUrls),
+    exercises: db.prepare(`${EXERCISE} ORDER BY id`).all().map(toExercise),
     entries: db.prepare(`${ENTRY} ORDER BY day, id`).all().map(toEntry),
     cardio: db.prepare(`${CARDIO} ORDER BY day, id`).all().map(toCardio),
     weighIns: db.prepare(`${WEIGH_IN} ORDER BY day, id`).all() as WeighIn[],
@@ -109,8 +115,8 @@ export function loadData(db: DatabaseSync): Data {
 }
 
 export function getExercise(db: DatabaseSync, id: number) {
-  const exercise = db.prepare(`${EXERCISE} WHERE id = ?`).get(id) as Exercise | undefined;
-  return exercise && withImageUrls(exercise);
+  const row = db.prepare(`${EXERCISE} WHERE id = ?`).get(id);
+  return row && toExercise(row);
 }
 
 // Turns each image's saved time into the URL it's served at. A replaced image gets a new URL,
@@ -144,6 +150,24 @@ export function updateExercise(
       .run(exercise.name, exercise.notes || null, id),
   );
   return getExercise(db, id);
+}
+
+/** Adds a tip to an exercise and returns the exercise. */
+export function addTip(db: DatabaseSync, exerciseId: number, text: string) {
+  db.prepare("INSERT INTO tips (exercise_id, text) VALUES (?, ?)").run(exerciseId, text);
+  return getExercise(db, exerciseId) as Exercise;
+}
+
+/** Marks a tip dismissed, or leaves it be if it already is. False when there's no such tip. */
+export function dismissTip(db: DatabaseSync, id: number) {
+  return (
+    db
+      .prepare(
+        `UPDATE tips SET dismissed_at = coalesce(dismissed_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+          WHERE id = ?`,
+      )
+      .run(id).changes > 0
+  );
 }
 
 function catchDuplicateName<T>(run: () => T): T {

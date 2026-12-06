@@ -33,7 +33,7 @@ test("migrations run once, and a reopened database keeps its data", () => {
     db.close();
 
     const reopened = openDb(path);
-    expect(reopened.prepare("PRAGMA user_version").get()).toEqual({ user_version: 2 });
+    expect(reopened.prepare("PRAGMA user_version").get()).toEqual({ user_version: 3 });
     expect(loadData(reopened).exercises.map((e) => e.name)).toEqual(["Bicep Curl"]);
     reopened.close();
   } finally {
@@ -77,6 +77,7 @@ test("exercise names are unique regardless of case", () => {
     notes: "Rope",
     icon: null,
     photo: null,
+    tips: [],
   });
   expect(updateExercise(db, 999, { name: "Nothing", notes: "" })).toBeUndefined();
 });

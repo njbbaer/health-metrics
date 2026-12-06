@@ -72,7 +72,7 @@ test("exercise names must be unique and non-empty", async () => {
   });
   expect(curl).toEqual({
     status: 201,
-    body: { id: 1, name: "Curl", kind: "weighted", notes: "", icon: null, photo: null },
+    body: { id: 1, name: "Curl", kind: "weighted", notes: "", icon: null, photo: null, tips: [] },
   });
   expect(
     (await send("POST", "/api/exercises", { name: "CURL", kind: "weighted", notes: "" })).status,
@@ -94,6 +94,7 @@ test("exercise names must be unique and non-empty", async () => {
       notes: "Neutral grip",
       icon: null,
       photo: null,
+      tips: [],
     },
   });
 });
@@ -188,6 +189,26 @@ test("day notes are trimmed, and an empty note removes it", async () => {
   await send("PUT", `/api/days/${day}/note`, { notes: "" });
   expect((await send("GET", "/api/data")).body.dayNotes).toEqual({});
   expect((await send("PUT", "/api/days/yesterday/note", { notes: "x" })).status).toBe(400);
+});
+
+test("tips are added oldest first and dismissed", async () => {
+  const { send, exercise } = await withExercise("weighted");
+  const tips = `/api/exercises/${exercise.id}/tips`;
+  expect((await send("POST", tips, { text: " Go up 5 lb " })).body.tips).toEqual([
+    { id: 1, text: "Go up 5 lb" },
+  ]);
+  const { status, body } = await send("POST", tips, { text: "Slow down" });
+  expect(status).toBe(201);
+  expect(body.tips.map((t: { text: string }) => t.text)).toEqual(["Go up 5 lb", "Slow down"]);
+  expect((await send("POST", tips, { text: " " })).status).toBe(400);
+  expect((await send("POST", "/api/exercises/99/tips", { text: "x" })).status).toBe(404);
+
+  // Dismissing twice is fine, since a second tap may land before the first returns.
+  expect((await send("DELETE", "/api/tips/1")).status).toBe(204);
+  expect((await send("DELETE", "/api/tips/1")).status).toBe(204);
+  expect((await send("DELETE", "/api/tips/99")).status).toBe(404);
+  const { body: data } = await send("GET", "/api/data");
+  expect(data.exercises[0].tips).toEqual([{ id: 2, text: "Slow down" }]);
 });
 
 test("the data load returns every record", async () => {

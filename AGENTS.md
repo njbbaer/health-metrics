@@ -28,6 +28,10 @@ Steps and distance aren't stored. `static/data.js` works them out from the inter
 
 A photo in `exercise_images` shows an exercise's machine, for identifying it. To view one, write it out with `writefile()` and copy it down with `scp`.
 
+## Tips
+
+A tip in `tips` shows on its exercise's screen when logging a new entry, until it's dismissed.
+
 ## Changing Data
 
 Start with `PRAGMA foreign_keys = ON`. The CLI leaves it off, so deletes wouldn't cascade or be checked. Keep each set's columns matching its exercise's kind, as `schemas.ts` defines.

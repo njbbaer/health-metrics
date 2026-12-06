@@ -17,6 +17,7 @@ export const exerciseInput = z.object({
   notes,
 });
 export const exerciseUpdate = exerciseInput.pick({ name: true, notes: true });
+export const tipInput = z.object({ text: z.string().trim().min(1) });
 
 // An exercise's kind decides which values its sets record.
 const setFor = {
@@ -79,8 +80,15 @@ export type CardioInterval = CardioInput["intervals"][number];
 export type WeighInInput = z.infer<typeof weighInInput>;
 
 export type ImageKind = "icon" | "photo";
-// An exercise's icon and photo are the URLs they're served at, or null.
-export type Exercise = ExerciseInput & { id: number } & Record<ImageKind, string | null>;
+export type Tip = { id: number; text: string };
+// An exercise's icon and photo are the URLs they're served at, or null. Its tips are the ones
+// not yet dismissed, oldest first.
+export type Exercise = ExerciseInput & {
+  id: number;
+  icon: string | null;
+  photo: string | null;
+  tips: Tip[];
+};
 // createdAt is when a record was first saved, as an ISO timestamp.
 type Logged = { id: number; createdAt: string };
 export type Entry = EntryInput & Logged;

@@ -1,5 +1,13 @@
 import { expect, test } from "./fixtures.ts";
-import { arrive, fillFirstSet, go, ready, setDate, todaySection } from "./helpers.ts";
+import {
+  arrive,
+  fillFirstSet,
+  fillStairstepper,
+  go,
+  ready,
+  setDate,
+  todaySection,
+} from "./helpers.ts";
 
 test("log an entry one set at a time", async ({ page }) => {
   await go(page, "/entries/new?exercise=1");
@@ -37,7 +45,6 @@ test("add lists everything by when it was last done, and search covers it all", 
   await page.getByRole("link", { name: "Treadmill" }).click();
   await arrive(page, "/cardio/new?machine=treadmill");
   await expect(page.getByRole("heading", { name: "Treadmill" })).toBeVisible();
-  await expect(page.getByLabel("Interval 1 mph")).toHaveValue("3.3");
 });
 
 test("create an exercise and log it", async ({ page }) => {
@@ -58,14 +65,16 @@ test("create an exercise and log it", async ({ page }) => {
 
 test("log cardio and a weigh-in", async ({ page }) => {
   await go(page, "/cardio/new?machine=stairstepper");
+  await fillStairstepper(page);
   await page.getByRole("button", { name: "Save" }).click();
   await arrive(page, "/");
   await go(page, "/weigh-ins/new");
+  await page.getByLabel("Weight").fill("182");
   await page.getByRole("button", { name: "−" }).click();
   await page.getByRole("button", { name: "Save" }).click();
   await arrive(page, "/");
   const today = todaySection(page);
-  await expect(today).toContainText("1,830 steps");
+  await expect(today).toContainText("660 steps");
   await expect(today).toContainText("181.8 lb");
 });
 
@@ -73,6 +82,7 @@ test("each day lists what was logged last first", async ({ page }) => {
   for (const path of ["/entries/new?exercise=1", "/weigh-ins/new", "/entries/new?exercise=3"]) {
     await go(page, path);
     if (path.startsWith("/entries/")) await fillFirstSet(page);
+    else await page.getByLabel("Weight").fill("180");
     await page.getByRole("button", { name: "Save" }).click();
     await arrive(page, "/");
   }
@@ -168,6 +178,7 @@ test.describe("when the server can't be reached", () => {
   test("a save's banner suggests reloading", async ({ page }) => {
     await go(page, "/weigh-ins/new");
     await page.route("**/api/weigh-ins", (route) => route.abort());
+    await page.getByLabel("Weight").fill("180");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByRole("alert")).toHaveText(
       "Couldn't save. Couldn't reach the server. Try reloading the page.",

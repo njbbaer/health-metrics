@@ -23,6 +23,12 @@ export async function fillFirstSet(page: Page) {
   await page.getByLabel("Set 1 reps", { exact: true }).fill("10");
 }
 
+/** Fills in a new stairstepper session: 10 minutes at level 8. */
+export async function fillStairstepper(page: Page) {
+  await page.getByLabel("minutes", { exact: true }).fill("10");
+  await page.getByLabel("Interval 1 level").fill("8");
+}
+
 export async function setDate(page: Page, daysAgo: number) {
   await page.evaluate((n) => {
     const el = document.querySelector<HTMLInputElement>("input[type=date]");

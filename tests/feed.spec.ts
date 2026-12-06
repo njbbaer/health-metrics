@@ -111,6 +111,7 @@ test("changes from elsewhere wait until you leave an open form", async ({ page, 
 test("coming back on a new day moves Today", async ({ page }) => {
   await page.clock.install();
   await go(page, "/weigh-ins/new");
+  await page.getByLabel("Weight").fill("180");
   await page.getByRole("button", { name: "Save" }).click();
   await arrive(page, "/");
   await page.clock.setSystemTime(Date.now() + 86_400_000);

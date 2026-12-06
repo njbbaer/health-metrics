@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { arrive, fillFirstSet, go, ready } from "./helpers.ts";
+import { arrive, fillFirstSet, fillStairstepper, go, ready } from "./helpers.ts";
 
 /** Whether the visible screen's scrolling area is scrolled to `top`. */
 function scrolledTo(top: number) {
@@ -40,6 +40,7 @@ test("history does not pile up", async ({ page }) => {
   await arrive(page, "/new");
   await page.getByRole("link", { name: "Stairstepper" }).click();
   await arrive(page, "/cardio/new?machine=stairstepper");
+  await fillStairstepper(page);
   await page.getByRole("button", { name: "Save" }).click();
   await arrive(page, "/");
   const pages = await page.evaluate<string[]>(
@@ -105,10 +106,10 @@ test("unsaved edits survive a detour", async ({ page }) => {
 test("unsaved edits survive a reload", async ({ page }) => {
   await go(page, "/cardio/new?machine=stairstepper");
   await page.getByRole("button", { name: "+ Add interval" }).click();
-  await page.getByLabel("Interval 3 start").fill("20");
+  await page.getByLabel("Interval 2 start").fill("20");
   await page.reload();
   await ready(page);
-  await expect(page.getByLabel("Interval 3 start")).toHaveValue("20");
+  await expect(page.getByLabel("Interval 2 start")).toHaveValue("20");
 });
 
 test("a saved form starts fresh when revisited", async ({ page }) => {
@@ -117,6 +118,7 @@ test("a saved form starts fresh when revisited", async ({ page }) => {
   await arrive(page, "/new");
   await page.getByRole("link", { name: "Weigh-in" }).click();
   await arrive(page, "/weigh-ins/new");
+  await page.getByLabel("Weight").fill("180");
   await page.getByText("+ Note").click();
   await page.locator("main textarea").fill("After coffee");
   await page.getByRole("button", { name: "Save" }).click();

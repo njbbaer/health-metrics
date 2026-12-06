@@ -246,7 +246,6 @@ function formBase({ record, collection, path, keep }, screen) {
     day: record ? record.day : isoDay(0),
     notes: record ? record.notes : "",
     last: null,
-    dirty: false,
     saving: false,
     error: "",
     // What the next tap confirms: "delete" for the entry, or a row's key for that row.
@@ -266,9 +265,7 @@ function formBase({ record, collection, path, keep }, screen) {
     // Unsaved edits, or null once saved or deleted. It's a plain copy, since history state can't
     // hold Alpine's proxies.
     formState() {
-      return this.done
-        ? null
-        : JSON.parse(JSON.stringify(pick(this, ["day", "notes", "dirty", ...keep])));
+      return this.done ? null : JSON.parse(JSON.stringify(pick(this, ["day", "notes", ...keep])));
     },
     // A new form always shows Save, and its required fields block saving until they're filled.
     get hasChanges() {
@@ -299,10 +296,8 @@ function formBase({ record, collection, path, keep }, screen) {
       }
       this.day = event.target.value;
       this.refreshLast();
-      if (!record && !this.dirty) this.fill();
     },
     touch() {
-      this.dirty = true;
       this.error = "";
       this.armed = null;
     },
@@ -569,10 +564,9 @@ function cardioPage(route) {
       },
       parts: cardioParts,
       fill() {
-        const src = record ?? this.last;
-        this.form = { minutes: src ? toMinutes(src.duration) : null };
-        this.rows = src
-          ? src.intervals.map(intervalRow)
+        this.form = { minutes: record ? toMinutes(record.duration) : null };
+        this.rows = record
+          ? record.intervals.map(intervalRow)
           : [intervalRow({ start: 0, level: null, speed: null, incline: null })];
       },
       values() {
@@ -631,7 +625,7 @@ function weighInPage(route) {
       },
       parts: weighInParts,
       fill() {
-        this.form = { weight: (record ?? this.last)?.weight ?? null };
+        this.form = { weight: record?.weight ?? null };
       },
       values() {
         return { day: this.day, weight: num(this.form.weight), notes: this.notes };

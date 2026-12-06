@@ -1,11 +1,14 @@
 import { createCardio } from "../db.ts";
 import { expect, test } from "./fixtures.ts";
-import { arrive, box, go, isoDay, setDate } from "./helpers.ts";
+import { arrive, box, go, isoDay } from "./helpers.ts";
 
-test("weigh-in refills on date change", async ({ page }) => {
+test("new cardio and weigh-in forms start empty", async ({ page }) => {
   await go(page, "/weigh-ins/new");
-  await setDate(page, 5);
-  await expect(page.getByLabel("Weight")).toHaveValue("182.8");
+  await expect(page.getByLabel("Weight")).toHaveValue("");
+  await go(page, "/cardio/new?machine=stairstepper");
+  await expect(page.getByLabel("minutes", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("Interval 1 level")).toHaveValue("");
+  await expect(page.getByLabel("Interval 2 start")).toHaveCount(0);
 });
 
 test("a treadmill interval fits on one row", async ({ page }) => {

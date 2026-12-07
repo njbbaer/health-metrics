@@ -32,6 +32,17 @@ A photo in `exercise_images` shows an exercise's machine, for identifying it. To
 
 A tip in `tips` shows on its exercise's screen when logging a new entry, until it's dismissed.
 
+## Muscles
+
+The add screen recommends exercises that balance training across the muscles in `muscles`. A muscle's importance sets its share of training relative to the others. `exercise_muscles` gives how much one set of an exercise counts as a set for each muscle it works, and an exercise's `minutes_per_set` is about how long a set takes, including rest.
+
+Give each new exercise its muscles and minutes per set in the production database, as for any other data change:
+
+- 1 is a full set, as much as a set of an exercise aimed at that muscle. A muscle that assists gets about 0.5, as in fractional set counting. Muscles holding a heavy load, like grip on a deadlift, get some credit. Leave out muscles that only steady the body.
+- Judge from the exercise's machine and setup, and from growth studies over muscle-activity ones where they exist. Check the values against published research and against a draft from Gemini that hasn't seen yours.
+- Add a muscle only when being low on it would call for a different exercise. Keep its name short enough for a pill.
+- Minutes per set are 4 for heavy barbell and dumbbell compounds, 3 for machine compounds and carries, and 2, the default, for isolation exercises.
+
 ## Changing Data
 
 Start with `PRAGMA foreign_keys = ON`. The CLI leaves it off, so deletes wouldn't cascade or be checked. Keep each set's columns matching its exercise's kind, as `schemas.ts` defines.
@@ -40,6 +51,7 @@ Start with `PRAGMA foreign_keys = ON`. The CLI leaves it off, so deletes wouldn'
 
 - Names are "Equipment movement" in sentence case and singular, e.g. "Dumbbell hammer curl". Equipment is a word like barbell, dumbbell, trap bar, cable, or machine. The movement is its common name.
 - Brand, model, attachment, grip, seat setting, and bar weight go in the exercise's notes, in that order, as one comma-separated line with no period, e.g. "Matrix, feet 3, hips 1, back 5". The brand goes in the name when it's needed to tell apart two machines for the same movement.
+- "Farmer carry" has no equipment word. It covers carries with kettlebells, plates, or dumbbells.
 
 ## Developing
 

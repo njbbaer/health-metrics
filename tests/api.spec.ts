@@ -72,7 +72,17 @@ test("exercise names must be unique and non-empty", async () => {
   });
   expect(curl).toEqual({
     status: 201,
-    body: { id: 1, name: "Curl", kind: "weighted", notes: "", icon: null, photo: null, tips: [] },
+    body: {
+      id: 1,
+      name: "Curl",
+      kind: "weighted",
+      notes: "",
+      minutesPerSet: 2,
+      icon: null,
+      photo: null,
+      tips: [],
+      muscles: [],
+    },
   });
   expect(
     (await send("POST", "/api/exercises", { name: "CURL", kind: "weighted", notes: "" })).status,
@@ -92,9 +102,11 @@ test("exercise names must be unique and non-empty", async () => {
       name: "Hammer Curl",
       kind: "weighted",
       notes: "Neutral grip",
+      minutesPerSet: 2,
       icon: null,
       photo: null,
       tips: [],
+      muscles: [],
     },
   });
 });
@@ -219,6 +231,7 @@ test("the data load returns every record", async () => {
   // A fixed-width timestamp, so comparing them as strings orders them by time.
   const createdAt = expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
   expect(body).toEqual({
+    muscles: [],
     exercises: [exercise],
     entries: [{ id: 1, exerciseId: exercise.id, day, notes: "", sets: [set(30, 10)], createdAt }],
     cardio: [],

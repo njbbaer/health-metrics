@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import {
   arrive,
@@ -26,17 +27,41 @@ test("log an entry one set at a time", async ({ page }) => {
   await expect(today.getByText("150×9", { exact: true })).toHaveCount(1);
 });
 
-test("add lists everything by when it was last done, and search covers it all", async ({
+/** The names on the add screen, in order, once it shows. Each row's name is its first line. */
+async function addNames(page: Page) {
+  const rows = page.locator("main:visible .list-row");
+  await rows.first().waitFor();
+  return (await rows.allInnerTexts()).map((text) => text.split("\n")[0]);
+}
+
+// Worked out from the seed: Leg Press is the only exercise for glutes, and upper chest was last
+// worked 6 days ago.
+const RECOMMENDED = [
+  "Leg Press",
+  "Incline DB Press",
+  "Lat Pulldown",
+  "Leg Extension",
+  "Bicep Curl",
+];
+
+test("add lists the exercises that would help most first, and search covers it all", async ({
   page,
 }) => {
   await go(page, "/");
   await page.getByRole("link", { name: "Add" }).click();
   await arrive(page, "/new");
-  const names = await page.locator("main:visible .list-row .list-col-grow").allTextContents();
-  // The treadmill was 9 days ago, and everything else more recently. Leg Press was 4 days ago.
+  const names = await addNames(page);
+  expect(names.slice(0, 5)).toEqual(RECOMMENDED);
+  // The rest have no muscles, so they go by when they were last done. The treadmill was 9 days
+  // ago, the stairstepper 2, and the plank 4.
   expect(names.at(-1)).toBe("Treadmill");
-  expect(names.indexOf("Stairstepper")).toBeLessThan(names.indexOf("Leg Press"));
-  expect(names.indexOf("Weigh-in")).toBeLessThan(names.indexOf("Leg Press"));
+  expect(names.indexOf("Stairstepper")).toBeLessThan(names.indexOf("Plank"));
+  // Pills show the muscles an exercise works most.
+  const row = (name: string) => page.locator("main:visible .list-row", { hasText: name });
+  await expect(row("Leg Press")).toContainText("Quads");
+  await expect(row("Leg Press")).toContainText("Glutes");
+  await expect(row("Lat Pulldown")).toContainText("Lats");
+  await expect(row("Lat Pulldown")).not.toContainText("Biceps");
   const search = page.getByPlaceholder("Search or create");
   await search.fill("TREADMILL");
   await expect(page.locator("main:visible .list-row:visible")).toHaveText(["Treadmill 9d ago"]);
@@ -45,6 +70,24 @@ test("add lists everything by when it was last done, and search covers it all", 
   await page.getByRole("link", { name: "Treadmill" }).click();
   await arrive(page, "/cardio/new?machine=treadmill");
   await expect(page.getByRole("heading", { name: "Treadmill" })).toBeVisible();
+});
+
+test("an exercise logged today goes below the recommendations", async ({ page }) => {
+  await go(page, "/entries/new?exercise=2");
+  await fillFirstSet(page);
+  await page.getByRole("button", { name: "+ Add set" }).click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await arrive(page, "/");
+  await page.getByRole("link", { name: "Add" }).click();
+  await arrive(page, "/new");
+  // It's the most recently done of the rest.
+  expect((await addNames(page)).slice(0, 5)).toEqual([
+    "Leg Press",
+    "Lat Pulldown",
+    "Leg Extension",
+    "Bicep Curl",
+    "Incline DB Press",
+  ]);
 });
 
 test("create an exercise and log it", async ({ page }) => {

@@ -19,6 +19,26 @@ const EXERCISES: [string, Kind, string][] = [
   ["Assisted Dip", "bodyweight", ""],
 ];
 
+// Each muscle's name and importance.
+const MUSCLES: [string, number][] = [
+  ["Lats", 1.25],
+  ["Biceps", 1.25],
+  ["Upper chest", 1.25],
+  ["Quads", 1.5],
+  ["Glutes", 1.5],
+];
+
+// How much a set of each exercise counts for each muscle it works. The others have no muscles.
+const WORKED: [string, string, number][] = [
+  ["Lat Pulldown", "Lats", 1],
+  ["Lat Pulldown", "Biceps", 0.5],
+  ["Incline DB Press", "Upper chest", 1],
+  ["Leg Press", "Quads", 1],
+  ["Leg Press", "Glutes", 0.75],
+  ["Bicep Curl", "Biceps", 1],
+  ["Leg Extension", "Quads", 1],
+];
+
 // Exercise ID, days from today, sets, and note. Entries get IDs 1–13 in this order.
 const ENTRIES: [number, number, EntrySet[], string?][] = [
   [1, -9, [s(145, 10), s(145, 9), s(145, 8), s(125, 8)]],
@@ -39,6 +59,12 @@ const ENTRIES: [number, number, EntrySet[], string?][] = [
 /** Fills an empty database with the fake history the browser tests expect. */
 export function seed(db: DatabaseSync) {
   for (const [name, kind, notes] of EXERCISES) createExercise(db, { name, kind, notes });
+  const addMuscle = db.prepare("INSERT INTO muscles (name, importance) VALUES (?, ?)");
+  for (const [name, importance] of MUSCLES) addMuscle.run(name, importance);
+  const work = db.prepare(`INSERT INTO exercise_muscles (exercise_id, muscle_id, fraction)
+    SELECT exercises.id, muscles.id, ? FROM exercises, muscles
+    WHERE exercises.name = ? AND muscles.name = ?`);
+  for (const [exercise, muscle, fraction] of WORKED) work.run(fraction, exercise, muscle);
   for (const [exerciseId, offset, sets, notes = ""] of ENTRIES) {
     createEntry(db, { exerciseId, day: isoDay(offset), notes, sets });
   }

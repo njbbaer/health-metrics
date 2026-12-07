@@ -10,6 +10,7 @@ import type {
   Exercise,
   ExerciseInput,
   ImageKind,
+  Muscle,
   WeighIn,
   WeighInInput,
 } from "./schemas.ts";
@@ -18,6 +19,7 @@ const MIGRATIONS = new URL("migrations/", import.meta.url);
 const SQLITE_CONSTRAINT_UNIQUE = 2067;
 
 export type Data = {
+  muscles: Muscle[];
   exercises: Exercise[];
   entries: Entry[];
   cardio: Cardio[];
@@ -65,12 +67,17 @@ function transaction<T>(db: DatabaseSync, run: () => T): T {
 }
 
 // Columns are renamed to the names the frontend uses, and missing notes come back as "". An
-// exercise's tips, an entry's sets, and a session's intervals come back in order as a JSON array.
+// exercise's tips and muscles, an entry's sets, and a session's intervals come back in order as a
+// JSON array.
 const EXERCISE = `SELECT id, name, kind, coalesce(notes, '') AS notes,
+  minutes_per_set AS minutesPerSet,
   (SELECT created_at FROM exercise_images WHERE exercise_id = exercises.id AND kind = 'icon') AS icon,
   (SELECT created_at FROM exercise_images WHERE exercise_id = exercises.id AND kind = 'photo') AS photo,
   (SELECT json_group_array(json_object('id', tips.id, 'text', tips.text) ORDER BY tips.id)
-    FROM tips WHERE exercise_id = exercises.id AND dismissed_at IS NULL) AS tips
+    FROM tips WHERE exercise_id = exercises.id AND dismissed_at IS NULL) AS tips,
+  (SELECT json_group_array(json_object('muscleId', muscle_id, 'fraction', fraction)
+    ORDER BY fraction DESC, muscle_id) FROM exercise_muscles WHERE exercise_id = exercises.id)
+    AS muscles
   FROM exercises`;
 const ENTRY = `SELECT id, exercise_id AS exerciseId, day, coalesce(notes, '') AS notes,
   created_at AS createdAt,
@@ -88,8 +95,12 @@ const WEIGH_IN = `SELECT id, day, weight_lb AS weight, coalesce(notes, '') AS no
 
 type Row = Record<string, SQLOutputValue>;
 
-function toExercise({ tips, ...exercise }: Row) {
-  return withImageUrls({ ...exercise, tips: JSON.parse(tips as string) } as Exercise);
+function toExercise({ tips, muscles, ...exercise }: Row) {
+  return withImageUrls({
+    ...exercise,
+    tips: JSON.parse(tips as string),
+    muscles: JSON.parse(muscles as string),
+  } as Exercise);
 }
 
 function toEntry({ sets, ...entry }: Row) {
@@ -106,6 +117,7 @@ export function loadData(db: DatabaseSync): Data {
     notes: string;
   }[];
   return {
+    muscles: db.prepare("SELECT id, name, importance FROM muscles ORDER BY id").all() as Muscle[],
     exercises: db.prepare(`${EXERCISE} ORDER BY id`).all().map(toExercise),
     entries: db.prepare(`${ENTRY} ORDER BY day, id`).all().map(toEntry),
     cardio: db.prepare(`${CARDIO} ORDER BY day, id`).all().map(toCardio),

@@ -81,13 +81,19 @@ export type WeighInInput = z.infer<typeof weighInInput>;
 
 export type ImageKind = "icon" | "photo";
 export type Tip = { id: number; text: string };
+export type Muscle = { id: number; name: string; importance: number };
+// How much one set of an exercise counts as a set for a muscle, where 1 is a full set.
+export type MuscleWorked = { muscleId: number; fraction: number };
 // An exercise's icon and photo are the URLs they're served at, or null. Its tips are the ones
-// not yet dismissed, oldest first.
+// not yet dismissed, oldest first. Its muscles come most worked first. A set takes about
+// `minutesPerSet`, including rest.
 export type Exercise = ExerciseInput & {
   id: number;
+  minutesPerSet: number;
   icon: string | null;
   photo: string | null;
   tips: Tip[];
+  muscles: MuscleWorked[];
 };
 // createdAt is when a record was first saved, as an ISO timestamp.
 type Logged = { id: number; createdAt: string };

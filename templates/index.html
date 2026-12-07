@@ -121,8 +121,13 @@
                       <img x-show="row.icon" :src="row.icon" alt="" loading="lazy" class="size-full object-contain p-0.5">
                       <svg x-show="!row.icon" class="size-6"><use :href="`#icon-${row.glyph}`"/></svg>
                     </div>
-                    <span class="list-col-grow text-lg" x-text="row.name"></span>
-                    <span class="badge" :class="row.doneToday ? 'badge-primary' : 'badge-ghost'" x-text="row.label"></span>
+                    <!-- A row with pills gives its name the whole first line, and the pills and when it was last done share the next. -->
+                    <div class="list-col-grow flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+                      <span class="text-lg" :class="row.pills.length ? 'basis-full' : 'flex-1'" x-text="row.name"></span>
+                      <!-- The muscles the exercise works most, with the ones most in need of work highlighted. -->
+                      <template x-for="pill in row.pills" :key="pill.name"><span class="badge" :class="pill.highlighted ? 'badge-primary' : 'badge-neutral'" x-text="pill.name"></span></template>
+                      <span class="badge ml-auto" :class="row.doneToday ? 'badge-primary' : 'badge-ghost'" x-text="row.label"></span>
+                    </div>
                   </a>
                 </template>
               </div>

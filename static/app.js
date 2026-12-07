@@ -21,6 +21,7 @@ import {
   setParts,
   weighInParts,
 } from "./data.js";
+import { recommender } from "./recommend.js";
 import {
   FEED,
   goBack,
@@ -160,11 +161,23 @@ function recency(last) {
   };
 }
 
+// Most recently done first, by day and then by when it was logged. Never-done rows come last, by
+// name.
+function byRecency(a, b) {
+  if (a.last && b.last) {
+    return b.last.day.localeCompare(a.last.day) || b.last.createdAt.localeCompare(a.last.createdAt);
+  }
+  if (a.last) return -1;
+  if (b.last) return 1;
+  return a.name.localeCompare(b.name);
+}
+
 function addPage() {
   const db = getData();
   const entriesByExercise = Map.groupBy(db.entries, (e) => e.exerciseId);
-  // Most recently done first, by day and then by when it was logged. Never-done rows come last,
-  // by name.
+  const recommend = recommender(db, isoDay(0));
+  // The exercises that would help most right now come first. The rest, which have no muscles to
+  // score or were already done today, follow by when they were last done.
   const rows = [
     ...db.exercises.map((ex) => ({
       key: `e${ex.id}`,
@@ -172,6 +185,8 @@ function addPage() {
       href: `/entries/new?exercise=${ex.id}`,
       icon: ex.icon,
       glyph: "dumbbell",
+      score: recommend.score(ex),
+      pills: recommend.pills(ex),
       ...recency(newest(entriesByExercise.get(ex.id) ?? [])),
     })),
     ...Object.entries(MACHINES).map(([machine, name]) => ({
@@ -179,6 +194,7 @@ function addPage() {
       name,
       href: `/cardio/new?machine=${machine}`,
       glyph: machine,
+      pills: [],
       ...recency(newest(db.cardio.filter((c) => c.machine === machine))),
     })),
     {
@@ -186,18 +202,10 @@ function addPage() {
       name: "Weigh-in",
       href: "/weigh-ins/new",
       glyph: "weigh-in",
+      pills: [],
       ...recency(newest(db.weighIns)),
     },
-  ].sort((a, b) => {
-    if (a.last && b.last) {
-      return (
-        b.last.day.localeCompare(a.last.day) || b.last.createdAt.localeCompare(a.last.createdAt)
-      );
-    }
-    if (a.last) return -1;
-    if (b.last) return 1;
-    return a.name.localeCompare(b.name);
-  });
+  ].sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || byRecency(a, b));
 
   return {
     q: "",

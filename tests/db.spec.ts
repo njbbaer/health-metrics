@@ -33,7 +33,7 @@ test("migrations run once, and a reopened database keeps its data", () => {
     db.close();
 
     const reopened = openDb(path);
-    expect(reopened.prepare("PRAGMA user_version").get()).toEqual({ user_version: 3 });
+    expect(reopened.prepare("PRAGMA user_version").get()).toEqual({ user_version: 4 });
     expect(loadData(reopened).exercises.map((e) => e.name)).toEqual(["Bicep Curl"]);
     reopened.close();
   } finally {
@@ -75,9 +75,11 @@ test("exercise names are unique regardless of case", () => {
     name: "Rope Pushdown",
     kind: "weighted",
     notes: "Rope",
+    minutesPerSet: 2,
     icon: null,
     photo: null,
     tips: [],
+    muscles: [],
   });
   expect(updateExercise(db, 999, { name: "Nothing", notes: "" })).toBeUndefined();
 });
@@ -176,6 +178,28 @@ test("cardio sessions from before intervals become one interval each", () => {
   } finally {
     rmSync(dir, { recursive: true });
   }
+});
+
+test("an exercise's muscles load most worked first, and a set takes 2 minutes unless set", () => {
+  const db = openDb(":memory:");
+  const { id } = createExercise(db, curl);
+  db.exec(`INSERT INTO muscles (name, importance) VALUES ('Biceps', 1.25), ('Brachialis', 0.75),
+      ('Forearms', 1);
+    INSERT INTO exercise_muscles (exercise_id, muscle_id, fraction)
+      VALUES (${id}, 1, 0.75), (${id}, 2, 1), (${id}, 3, 0.75);`);
+  const { muscles, exercises } = loadData(db);
+  expect(muscles).toEqual([
+    { id: 1, name: "Biceps", importance: 1.25 },
+    { id: 2, name: "Brachialis", importance: 0.75 },
+    { id: 3, name: "Forearms", importance: 1 },
+  ]);
+  expect(exercises[0].muscles).toEqual([
+    { muscleId: 2, fraction: 1 },
+    { muscleId: 1, fraction: 0.75 },
+    { muscleId: 3, fraction: 0.75 },
+  ]);
+  expect(exercises[0].minutesPerSet).toBe(2);
+  expect(() => db.exec("UPDATE exercise_muscles SET fraction = 1.5")).toThrow(/CHECK constraint/);
 });
 
 test("weigh-ins are created, updated, and deleted", () => {

@@ -1,0 +1,8 @@
+# What .gitignore leaves out, and the repo's history.
+.git
+node_modules
+static/app.css
+test-results
+playwright-report
+health.db*
+dev.db*

@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { createApp } from "../app.ts";
 import { openDb } from "../db.ts";
+import { fakeAgent } from "./fake-agent.ts";
 
-const app = createApp(openDb(":memory:"));
+const app = createApp(openDb(":memory:"), fakeAgent());
 
 test("the app page is checked on every load", async () => {
   const response = await app.request("/entries/1");

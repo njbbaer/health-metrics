@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { createApp } from "../app.ts";
 import { openDb } from "../db.ts";
+import { fakeAgent } from "./fake-agent.ts";
 
 /** A client for a fresh app with an empty database. */
 function client() {
-  const app = createApp(openDb(":memory:"));
+  const app = createApp(openDb(":memory:"), fakeAgent());
   return async (method: string, path: string, body?: unknown) => {
     const response = await app.request(path, {
       method,
@@ -241,14 +242,14 @@ test("the data load returns every record", async () => {
 });
 
 test("API responses are never cached", async () => {
-  const app = createApp(openDb(":memory:"));
+  const app = createApp(openDb(":memory:"), fakeAgent());
   for (const path of ["/api/data", "/api/nope"]) {
     expect((await app.request(path)).headers.get("cache-control")).toBe("no-store");
   }
 });
 
 test("images are stored, served, replaced, and removed", async () => {
-  const app = createApp(openDb(":memory:"));
+  const app = createApp(openDb(":memory:"), fakeAgent());
   await app.request("/api/exercises", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -285,7 +286,7 @@ test("images are stored, served, replaced, and removed", async () => {
 });
 
 test("only images of up to 20 MB are accepted, for existing exercises", async () => {
-  const app = createApp(openDb(":memory:"));
+  const app = createApp(openDb(":memory:"), fakeAgent());
   await app.request("/api/exercises", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

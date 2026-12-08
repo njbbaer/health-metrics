@@ -4,6 +4,7 @@ import { existsSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs
 import type { DatabaseSync } from "node:sqlite";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
+import { claudeAgent } from "./agent.ts";
 import { createApp } from "./app.ts";
 import { openDb } from "./db.ts";
 
@@ -40,7 +41,7 @@ function install(copy: Buffer) {
 
 if (!existsSync(DB)) install(snapshot());
 let db: DatabaseSync = openDb(DB);
-let app = createApp(db);
+let app = createApp(db, claudeAgent(db));
 
 // How long ago, e.g. "5 minutes ago", in the largest whole unit up to days.
 function ago(date: Date) {
@@ -77,7 +78,7 @@ dev.post("/dev/reset", (c) => {
   db.close();
   install(copy);
   db = openDb(DB);
-  app = createApp(db);
+  app = createApp(db, claudeAgent(db));
   return c.body(null, 204);
 });
 

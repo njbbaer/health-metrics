@@ -680,6 +680,87 @@ function weighInPage(route) {
   );
 }
 
+// The chat with Claude. The server keeps the conversation and goes on with a reply while the screen
+// is closed, so the screen follows the server's copy: all of it on connecting, then each change.
+// A reply can change the app's data, so the data loads again after each one.
+function chatPage() {
+  const events = new EventSource("/api/chat");
+  // The scrolling conversation, and whether it's scrolled to its end, where it stays as it grows or
+  // the screen shrinks for the keyboard.
+  let log = null;
+  let pinned = true;
+  const scrollToEnd = () => {
+    log.scrollTop = log.scrollHeight;
+  };
+  const resized = new ResizeObserver(() => {
+    if (pinned) scrollToEnd();
+  });
+  return {
+    loaded: false,
+    messages: [],
+    // Whether a reply is being written, what it's doing when it isn't writing, and why the last
+    // one failed.
+    busy: false,
+    status: "",
+    error: "",
+    draft: "",
+    sending: false,
+    // Why the screen's own last request failed.
+    problem: "",
+
+    init() {
+      events.addEventListener("state", (event) => {
+        const wasBusy = this.busy;
+        this.follow(() => Object.assign(this, JSON.parse(event.data), { loaded: true }));
+        if (wasBusy && !this.busy) fetchData().then(replaceData, () => {});
+      });
+      events.addEventListener("text", (event) => {
+        this.follow(() => {
+          this.messages.at(-1).text += JSON.parse(event.data);
+        });
+      });
+      log = this.$refs.log;
+      log.addEventListener("scroll", () => {
+        pinned = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+      });
+      resized.observe(log);
+    },
+    destroy() {
+      events.close();
+      resized.disconnect();
+    },
+    follow(change) {
+      change();
+      if (pinned) this.$nextTick(scrollToEnd);
+    },
+    async send() {
+      pinned = true;
+      scrollToEnd();
+      await this.ask("Couldn't send", async () => {
+        await request("POST", "/api/chat", { text: this.draft });
+        this.draft = "";
+      });
+    },
+    stop() {
+      return this.ask("Couldn't stop", () => request("POST", "/api/chat/stop"));
+    },
+    newChat() {
+      return this.ask("Couldn't start a new chat", () => request("DELETE", "/api/chat"));
+    },
+    async ask(failure, run) {
+      this.sending = true;
+      this.problem = "";
+      try {
+        await run();
+      } catch (error) {
+        this.problem = `${failure}. ${problem(error)}`;
+      } finally {
+        this.sending = false;
+      }
+    },
+  };
+}
+
 // The root component: which screen is showing, switched in place by the router.
 function app() {
   return {
@@ -758,6 +839,7 @@ const FORM_PAGES = { entry: exercisePage, cardio: cardioPage, weighIn: weighInPa
 Alpine.data("app", app);
 Alpine.data("feedPage", feedPage);
 Alpine.data("addPage", addPage);
+Alpine.data("chatPage", chatPage);
 Alpine.data("formPage", (route) => FORM_PAGES[route.name](route));
 
 // Alpine starts once the data has loaded, so every screen is built with it.

@@ -4,6 +4,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
+import type { Agent } from "./agent.ts";
 import { api } from "./api.ts";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
@@ -11,10 +12,10 @@ const PAGE = `${ROOT}templates/index.html`;
 const ALPINE = `${ROOT}node_modules/alpinejs/dist/module.esm.min.js`;
 const STATIC_URL = /(?<=(?:src|href)=")\/static\/[^"]+/g;
 
-export function createApp(db: DatabaseSync) {
+export function createApp(db: DatabaseSync, agent: Agent) {
   const app = new Hono();
 
-  app.route("/api", api(db));
+  app.route("/api", api(db, agent));
 
   // A URL with a fingerprint always serves the same content, so browsers can keep it for a year.
   app.use("/static/*", async (c, next) => {

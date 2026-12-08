@@ -7,6 +7,7 @@ const ROUTES = [
   ["entry", /^\/entries\/(new|\d+)$/],
   ["cardio", /^\/cardio\/(new|\d+)$/],
   ["weighIn", /^\/weigh-ins\/(new|\d+)$/],
+  ["chat", /^\/chat$/],
 ];
 
 export function matchRoute(href) {

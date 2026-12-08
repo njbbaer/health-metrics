@@ -3,6 +3,8 @@ import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { ZodError, z } from "zod";
+import type { Agent } from "./agent.ts";
+import { chat } from "./chat.ts";
 import {
   addTip,
   createCardio,
@@ -39,7 +41,7 @@ import {
 
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
-export function api(db: DatabaseSync) {
+export function api(db: DatabaseSync, agent: Agent) {
   const api = new Hono();
 
   // Browsers may otherwise answer a request from their cache, such as on back and forward.
@@ -131,6 +133,8 @@ export function api(db: DatabaseSync) {
     setDayNote(db, date, notes);
     return c.json({ day: date, notes });
   });
+
+  api.route("/chat", chat(agent));
 
   api.all("*", () => {
     throw new HTTPException(404, { message: "Not found" });

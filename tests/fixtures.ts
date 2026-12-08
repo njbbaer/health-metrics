@@ -5,11 +5,17 @@ import { serve } from "@hono/node-server";
 import { test as base, expect } from "@playwright/test";
 import { createApp } from "../app.ts";
 import { openDb } from "../db.ts";
+import { type FakeAgent, fakeAgent } from "./fake-agent.ts";
 import { seed } from "./seed.ts";
 
 export { expect };
 
-type Fixtures = { db: DatabaseSync; serverURL: string; expectedErrors: RegExp[] };
+type Fixtures = {
+  db: DatabaseSync;
+  agent: FakeAgent;
+  serverURL: string;
+  expectedErrors: RegExp[];
+};
 
 export const test = base.extend<Fixtures>({
   // Console errors a test causes on purpose, such as a request it makes fail.
@@ -22,8 +28,12 @@ export const test = base.extend<Fixtures>({
     await use(db);
     db.close();
   },
-  serverURL: async ({ db }, use) => {
-    const server = serve({ fetch: createApp(db).fetch, port: 0, hostname: "127.0.0.1" });
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright requires a destructuring pattern.
+  agent: async ({}, use) => {
+    await use(fakeAgent());
+  },
+  serverURL: async ({ db, agent }, use) => {
+    const server = serve({ fetch: createApp(db, agent).fetch, port: 0, hostname: "127.0.0.1" });
     await once(server, "listening");
     const { port } = server.address() as AddressInfo;
     await use(`http://127.0.0.1:${port}`);

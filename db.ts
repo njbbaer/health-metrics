@@ -54,7 +54,7 @@ function migrate(db: DatabaseSync) {
   }
 }
 
-function transaction<T>(db: DatabaseSync, run: () => T): T {
+export function transaction<T>(db: DatabaseSync, run: () => T): T {
   db.exec("BEGIN");
   try {
     const result = run();

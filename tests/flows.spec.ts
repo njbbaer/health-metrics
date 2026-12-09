@@ -62,10 +62,9 @@ test("add lists the exercises that would help most first, and search covers it a
   await expect(row("Leg Press")).toContainText("Glutes");
   await expect(row("Lat Pulldown")).toContainText("Lats");
   await expect(row("Lat Pulldown")).not.toContainText("Biceps");
-  const search = page.getByPlaceholder("Search or create");
+  const search = page.getByPlaceholder("Search");
   await search.fill("TREADMILL");
   await expect(page.locator("main:visible .list-row:visible")).toHaveText(["Treadmill 9d ago"]);
-  await expect(page.getByRole("button", { name: /^Create/ })).toBeHidden();
   await search.fill("");
   await page.getByRole("link", { name: "Treadmill" }).click();
   await arrive(page, "/cardio/new?machine=treadmill");
@@ -88,22 +87,6 @@ test("an exercise logged today goes below the recommendations", async ({ page })
     "Bicep Curl",
     "Incline DB Press",
   ]);
-});
-
-test("create an exercise and log it", async ({ page }) => {
-  await go(page, "/new");
-  await page.getByPlaceholder("Search or create").fill("Hip Thrust");
-  await page.getByRole("button", { name: "Create" }).click();
-  await page.getByRole("button", { name: "Weight and reps" }).click();
-  await arrive(page, /^\/entries\/new\?exercise=\d+$/);
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.locator("main input:user-invalid")).toHaveCount(2);
-  expect(page.url()).toContain("/entries/new");
-  await page.getByLabel("Set 1 lb", { exact: true }).fill("185");
-  await page.getByLabel("Set 1 reps", { exact: true }).fill("8");
-  await page.getByRole("button", { name: "Save" }).click();
-  await arrive(page, "/");
-  await expect(todaySection(page)).toContainText("185×8");
 });
 
 test("log cardio and a weigh-in", async ({ page }) => {

@@ -210,31 +210,9 @@ function addPage() {
 
   return {
     q: "",
-    choosingKind: false,
-    error: "",
-    get query() {
-      return this.q.trim();
-    },
     get filtered() {
-      const q = this.query.toLowerCase();
+      const q = this.q.trim().toLowerCase();
       return q ? rows.filter((r) => r.name.toLowerCase().includes(q)) : rows;
-    },
-    get canCreate() {
-      const q = this.query.toLowerCase();
-      return q !== "" && !rows.some((r) => r.name.toLowerCase() === q);
-    },
-    async create(kind) {
-      try {
-        const exercise = await request("POST", "/api/exercises", {
-          name: this.query,
-          kind,
-          notes: "",
-        });
-        getData().exercises.push(exercise);
-        navigation.navigate(`/entries/new?exercise=${exercise.id}`);
-      } catch (error) {
-        this.error = `Couldn't create the exercise. ${problem(error)}`;
-      }
     },
   };
 }

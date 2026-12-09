@@ -9,7 +9,6 @@ import {
   addTip,
   createCardio,
   createEntry,
-  createExercise,
   createWeighIn,
   DuplicateNameError,
   deleteCardio,
@@ -32,7 +31,6 @@ import {
   day,
   dayNoteInput,
   entryInput,
-  exerciseInput,
   exerciseUpdate,
   type ImageKind,
   tipInput,
@@ -53,9 +51,6 @@ export function api(db: DatabaseSync, agent: Agent) {
 
   api.get("/data", (c) => c.json(loadData(db)));
 
-  api.post("/exercises", async (c) => {
-    return c.json(createExercise(db, exerciseInput.parse(await c.req.json())), 201);
-  });
   api.put("/exercises/:id{[0-9]+}", async (c) => {
     return c.json(found(updateExercise(db, id(c), exerciseUpdate.parse(await c.req.json()))));
   });

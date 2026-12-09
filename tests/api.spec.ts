@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { createApp } from "../app.ts";
-import { openDb } from "../db.ts";
+import { createExercise, openDb } from "../db.ts";
+import type { Kind } from "../schemas.ts";
 import { fakeAgent } from "./fake-agent.ts";
 
-/** A client for a fresh app with an empty database. */
-function client() {
-  const app = createApp(openDb(":memory:"), fakeAgent());
+/** A client for an app on `db`, a fresh empty database unless given. */
+function client(db = openDb(":memory:")) {
+  const app = createApp(db, fakeAgent());
   return async (method: string, path: string, body?: unknown) => {
     const response = await app.request(path, {
       method,
@@ -24,13 +25,17 @@ const set = (weight: number | null, reps: number | null, duration: number | null
   duration,
 });
 
-async function withExercise(kind: string) {
-  const send = client();
-  const { body: exercise } = await send("POST", "/api/exercises", {
-    name: "Something",
-    kind,
-    notes: "",
-  });
+/** A database with one exercise, a curl. */
+function dbWith() {
+  const db = openDb(":memory:");
+  createExercise(db, { name: "Curl", kind: "weighted", notes: "" });
+  return db;
+}
+
+function withExercise(kind: Kind) {
+  const db = openDb(":memory:");
+  const exercise = createExercise(db, { name: "Curl", kind, notes: "" });
+  const send = client(db);
   const entry = (sets: unknown[]) =>
     send("POST", "/api/entries", { exerciseId: exercise.id, day, notes: "", sets });
   return { send, exercise, entry };
@@ -65,37 +70,13 @@ test("malformed JSON and invalid values get 400s", async () => {
 });
 
 test("exercise names must be unique and non-empty", async () => {
-  const send = client();
-  const curl = await send("POST", "/api/exercises", {
-    name: " Curl ",
-    kind: "weighted",
-    notes: "",
-  });
-  expect(curl).toEqual({
-    status: 201,
-    body: {
-      id: 1,
-      name: "Curl",
-      kind: "weighted",
-      notes: "",
-      minutesPerSet: 2,
-      icon: null,
-      photo: null,
-      tips: [],
-      muscles: [],
-    },
-  });
+  const db = dbWith();
+  createExercise(db, { name: "Row", kind: "weighted", notes: "" });
+  const send = client(db);
+  expect((await send("PUT", "/api/exercises/2", { name: "CURL", notes: "" })).status).toBe(409);
+  expect((await send("PUT", "/api/exercises/2", { name: " ", notes: "" })).status).toBe(400);
   expect(
-    (await send("POST", "/api/exercises", { name: "CURL", kind: "weighted", notes: "" })).status,
-  ).toBe(409);
-  expect(
-    (await send("POST", "/api/exercises", { name: " ", kind: "weighted", notes: "" })).status,
-  ).toBe(400);
-  expect(
-    (await send("POST", "/api/exercises", { name: "Row", kind: "cardio", notes: "" })).status,
-  ).toBe(400);
-  expect(
-    await send("PUT", "/api/exercises/1", { name: "Hammer Curl", notes: "Neutral grip" }),
+    await send("PUT", "/api/exercises/1", { name: " Hammer Curl ", notes: "Neutral grip" }),
   ).toEqual({
     status: 200,
     body: {
@@ -113,7 +94,7 @@ test("exercise names must be unique and non-empty", async () => {
 });
 
 test("weighted sets need a weight and whole reps", async () => {
-  const { entry } = await withExercise("weighted");
+  const { entry } = withExercise("weighted");
   expect((await entry([set(30, 10)])).status).toBe(201);
   expect((await entry([set(null, 10)])).status).toBe(400);
   expect((await entry([set(-5, 10)])).status).toBe(400);
@@ -122,20 +103,20 @@ test("weighted sets need a weight and whole reps", async () => {
 });
 
 test("bodyweight sets take optional added weight, negative for assist", async () => {
-  const { entry } = await withExercise("bodyweight");
+  const { entry } = withExercise("bodyweight");
   expect((await entry([set(null, 10), set(25, 8), set(-50, 8)])).status).toBe(201);
   expect((await entry([set(null, null)])).status).toBe(400);
 });
 
 test("timed sets need a whole number of seconds and no reps", async () => {
-  const { entry } = await withExercise("timed");
+  const { entry } = withExercise("timed");
   expect((await entry([set(null, null, 60), set(25, null, 45)])).status).toBe(201);
   expect((await entry([set(null, 10, 60)])).status).toBe(400);
   expect((await entry([set(null, null, 59.5)])).status).toBe(400);
 });
 
 test("an entry needs an existing exercise and at least one set", async () => {
-  const { send, entry } = await withExercise("weighted");
+  const { send, entry } = withExercise("weighted");
   expect(await entry([])).toMatchObject({ status: 400 });
   expect(
     await send("POST", "/api/entries", { exerciseId: 999, day, notes: "", sets: [set(30, 10)] }),
@@ -143,7 +124,7 @@ test("an entry needs an existing exercise and at least one set", async () => {
 });
 
 test("entries are replaced and deleted", async () => {
-  const { send, exercise, entry } = await withExercise("weighted");
+  const { send, exercise, entry } = withExercise("weighted");
   const { body: created } = await entry([set(30, 10), set(30, 9)]);
   const replacement = { exerciseId: exercise.id, day, notes: "Lighter", sets: [set(25, 12)] };
   expect(await send("PUT", `/api/entries/${created.id}`, replacement)).toEqual({
@@ -205,7 +186,7 @@ test("day notes are trimmed, and an empty note removes it", async () => {
 });
 
 test("tips are added oldest first and dismissed", async () => {
-  const { send, exercise } = await withExercise("weighted");
+  const { send, exercise } = withExercise("weighted");
   const tips = `/api/exercises/${exercise.id}/tips`;
   expect((await send("POST", tips, { text: " Go up 5 lb " })).body.tips).toEqual([
     { id: 1, text: "Go up 5 lb" },
@@ -225,7 +206,7 @@ test("tips are added oldest first and dismissed", async () => {
 });
 
 test("the data load returns every record", async () => {
-  const { send, exercise, entry } = await withExercise("weighted");
+  const { send, exercise, entry } = withExercise("weighted");
   await entry([set(30, 10)]);
   await send("POST", "/api/weigh-ins", { day, weight: 182.4, notes: "", ignored: true });
   const { body } = await send("GET", "/api/data");
@@ -249,12 +230,7 @@ test("API responses are never cached", async () => {
 });
 
 test("images are stored, served, replaced, and removed", async () => {
-  const app = createApp(openDb(":memory:"), fakeAgent());
-  await app.request("/api/exercises", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: "Curl", kind: "weighted", notes: "" }),
-  });
+  const app = createApp(dbWith(), fakeAgent());
   const put = (body: string, type = "image/webp") =>
     app.request("/api/exercises/1/images/icon", {
       method: "PUT",
@@ -286,12 +262,7 @@ test("images are stored, served, replaced, and removed", async () => {
 });
 
 test("only images of up to 20 MB are accepted, for existing exercises", async () => {
-  const app = createApp(openDb(":memory:"), fakeAgent());
-  await app.request("/api/exercises", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: "Curl", kind: "weighted", notes: "" }),
-  });
+  const app = createApp(dbWith(), fakeAgent());
   const put = (path: string, body: string | Uint8Array<ArrayBuffer>, type: string) =>
     app.request(path, { method: "PUT", headers: { "Content-Type": type }, body });
   const icon = "/api/exercises/1/images/icon";

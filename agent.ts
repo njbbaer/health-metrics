@@ -14,11 +14,12 @@ import {
   type Options,
   query,
   type SDKMessage,
+  type SDKUserMessage,
   type SessionMessage,
   tool,
 } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
-import { getImage, transaction } from "./db.ts";
+import { getChatPhoto, getImage, transaction } from "./db.ts";
 
 // Sessions are filed by the directory they ran in, so the agent runs in an empty one of its own,
 // and the chat's sessions are the only ones filed under it.
@@ -28,7 +29,18 @@ const INSTRUCTIONS = ["CHAT.md", "DATA.md"].map((file) => new URL(file, import.m
 // The most a tool result says, so one broad query can't flood the conversation.
 const MAX_RESULT = 50_000;
 
-export type ChatMessage = { role: "user" | "assistant"; text: string };
+/** A message the user sends, with its photos by their ids in `chat_photos`. */
+export type UserMessage = { text: string; photos: number[] };
+
+/** A message in the chat. Only the user's have photos. */
+export type ChatMessage = { role: "user" | "assistant"; text: string; photos?: number[] };
+
+// The types of image Claude reads.
+export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"] as const;
+
+// Each photo in a message comes after a note of its id.
+const photoNote = (id: number) => `[Photo ${id}]`;
+const PHOTO_NOTE = /^\[Photo (\d+)\]$/;
 
 // As the agent replies, it writes more of its reply or starts a step, which the chat shows as a
 // status. An empty status means it's writing.
@@ -38,7 +50,7 @@ export type Agent = {
   /** The conversation so far, oldest first. */
   history(): Promise<ChatMessage[]>;
   /** Replies to the user's message as it goes. When `signal` aborts, it stops without an error. */
-  reply(text: string, signal: AbortSignal): AsyncIterable<AgentEvent>;
+  reply(message: UserMessage, signal: AbortSignal): AsyncIterable<AgentEvent>;
   /** Starts a new conversation and archives the old one. */
   clear(): Promise<void>;
 };
@@ -61,7 +73,7 @@ export function claudeAgent(db: DatabaseSync): Agent {
       return id ? chatMessages(await getSessionMessages(id, { dir: DIR })) : [];
     },
 
-    async *reply(text, signal) {
+    async *reply(message, signal) {
       const abortController = new AbortController();
       const abort = () => abortController.abort();
       signal.addEventListener("abort", abort);
@@ -70,12 +82,14 @@ export function claudeAgent(db: DatabaseSync): Agent {
         // The temp directory may have been cleaned out since the last reply.
         mkdirSync(DIR, { recursive: true });
         const resume = (await current()) ?? undefined;
-        for await (const message of query({
-          prompt: text,
+        for await (const sdkMessage of query({
+          prompt: prompt(db, message),
           options: { ...options(db), resume, abortController },
         })) {
-          if (message.type === "system" && message.subtype === "init") session = message.session_id;
-          yield* events(message);
+          if (sdkMessage.type === "system" && sdkMessage.subtype === "init") {
+            session = sdkMessage.session_id;
+          }
+          yield* events(sdkMessage);
         }
       } catch (error) {
         if (!signal.aborted) throw error;
@@ -90,6 +104,31 @@ export function claudeAgent(db: DatabaseSync): Agent {
       session = null;
     },
   };
+}
+
+async function* prompt(
+  db: DatabaseSync,
+  { text, photos }: UserMessage,
+): AsyncGenerator<SDKUserMessage> {
+  type Blocks = Exclude<Extract<SDKUserMessage["message"], { role: "user" }>["content"], string>;
+  const content: Blocks = [];
+  for (const id of photos) {
+    const photo = getChatPhoto(db, id);
+    if (!photo) continue;
+    content.push(
+      { type: "text", text: photoNote(id) },
+      {
+        type: "image",
+        source: {
+          type: "base64",
+          media_type: photo.contentType as (typeof PHOTO_TYPES)[number],
+          data: Buffer.from(photo.image).toString("base64"),
+        },
+      },
+    );
+  }
+  if (text) content.push({ type: "text", text });
+  yield { type: "user", message: { role: "user", content }, parent_tool_use_id: null };
 }
 
 function options(db: DatabaseSync): Options {
@@ -252,24 +291,30 @@ export function replyEvents() {
 type Content = string | { type: string; text?: string }[];
 
 /**
- * A session as the chat shows it: the user's messages, and the text of each reply, without the
- * steps in between.
+ * A session as the chat shows it: the user's messages with their photos, and the text of each
+ * reply, without the steps in between.
  */
 export function chatMessages(history: SessionMessage[]): ChatMessage[] {
   const messages: ChatMessage[] = [];
   for (const { type, message } of history) {
     if (type === "system") continue;
     const { content } = message as { content: Content };
-    const text =
+    const texts =
       typeof content === "string"
-        ? content
-        : content
-            .filter((block) => block.type === "text")
-            .map((block) => block.text)
-            .join("\n\n");
-    if (!text) continue;
+        ? [content]
+        : content.filter((block) => block.type === "text").map((block) => block.text ?? "");
+    const photos: number[] = [];
+    const text = texts
+      .filter((text) => {
+        const note = PHOTO_NOTE.exec(text);
+        if (note) photos.push(Number(note[1]));
+        return !note;
+      })
+      .join("\n\n");
+    if (!text && !photos.length) continue;
     const last = messages.at(-1);
-    if (type === "assistant" && last?.role === "assistant") last.text += `\n\n${text}`;
+    if (type === "user") messages.push({ role: type, text, photos });
+    else if (last?.role === "assistant") last.text += `\n\n${text}`;
     else messages.push({ role: type, text });
   }
   return messages;

@@ -692,6 +692,10 @@ function chatPage() {
     status: "",
     error: "",
     draft: "",
+    // The next message's photos, each with a URL for its preview.
+    photos: [],
+    // Whether chosen photos are still being shrunk.
+    reading: false,
     sending: false,
     // Why the screen's own last request failed.
     problem: "",
@@ -712,21 +716,48 @@ function chatPage() {
         pinned = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
       });
       resized.observe(log);
+      resized.observe(this.$refs.conversation);
     },
     destroy() {
       events.close();
       resized.disconnect();
+      for (const photo of this.photos) URL.revokeObjectURL(photo.url);
     },
     follow(change) {
       change();
       if (pinned) this.$nextTick(scrollToEnd);
     },
+    async photosChosen(event) {
+      const files = [...event.target.files];
+      event.target.value = "";
+      this.reading = true;
+      this.problem = "";
+      try {
+        for (const file of files) {
+          const blob = await shrinkImage(file, SHRINK.photo);
+          this.photos.push({ blob, url: URL.createObjectURL(blob) });
+        }
+      } catch {
+        this.problem = "Couldn't read that photo.";
+      } finally {
+        this.reading = false;
+      }
+    },
+    removePhoto(i) {
+      URL.revokeObjectURL(this.photos[i].url);
+      this.photos.splice(i, 1);
+    },
     async send() {
       pinned = true;
       scrollToEnd();
       await this.ask("Couldn't send", async () => {
-        await request("POST", "/api/chat", { text: this.draft });
+        const form = new FormData();
+        form.append("text", this.draft);
+        for (const photo of this.photos) form.append("photo", photo.blob);
+        await request("POST", "/api/chat", form);
         this.draft = "";
+        for (const photo of this.photos) URL.revokeObjectURL(photo.url);
+        this.photos = [];
       });
     },
     stop() {

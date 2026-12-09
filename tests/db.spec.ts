@@ -33,7 +33,7 @@ test("migrations run once, and a reopened database keeps its data", () => {
     db.close();
 
     const reopened = openDb(path);
-    expect(reopened.prepare("PRAGMA user_version").get()).toEqual({ user_version: 4 });
+    expect(reopened.prepare("PRAGMA user_version").get()).toEqual({ user_version: 5 });
     expect(loadData(reopened).exercises.map((e) => e.name)).toEqual(["Bicep Curl"]);
     reopened.close();
   } finally {

@@ -3,16 +3,28 @@
 // and whenever more than a reply's text changes, and a `text` event with each bit of reply text as
 // it's written, which goes on the end of the last message.
 
+import type { DatabaseSync } from "node:sqlite";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { type SSEStreamingApi, streamSSE } from "hono/streaming";
 import { z } from "zod";
-import type { Agent, ChatMessage } from "./agent.ts";
+import { type Agent, type ChatMessage, PHOTO_TYPES, type UserMessage } from "./agent.ts";
+import { addChatPhoto, getChatPhoto } from "./db.ts";
 
 // Proxies close connections that are quiet for too long, after 100 seconds on Cloudflare.
 const KEEPALIVE_MS = 30_000;
 
-const messageInput = z.object({ text: z.string().trim().min(1) });
+const messageInput = z
+  .object({
+    text: z.string().trim(),
+    photos: z.array(
+      z
+        .file()
+        .mime([...PHOTO_TYPES])
+        .min(1),
+    ),
+  })
+  .refine(({ text, photos }) => text || photos.length, "The message is empty.");
 
 type State = {
   messages: ChatMessage[];
@@ -23,7 +35,7 @@ type State = {
   error: string;
 };
 
-export function chat(agent: Agent) {
+export function chat(agent: Agent, db: DatabaseSync) {
   const routes = new Hono();
   const screens = new Set<SSEStreamingApi>();
   let loaded: Promise<State> | undefined;
@@ -47,14 +59,14 @@ export function chat(agent: Agent) {
 
   // Everything before the first await runs as soon as it's called, so a second message can't
   // start another reply.
-  async function reply(state: State, text: string) {
+  async function reply(state: State, message: UserMessage) {
     const answer = { role: "assistant" as const, text: "" };
-    state.messages.push({ role: "user", text }, answer);
+    state.messages.push({ role: "user", ...message }, answer);
     Object.assign(state, { busy: true, status: "Thinking", error: "" });
     send("state", state);
     stopReply = new AbortController();
     try {
-      for await (const event of agent.reply(text, stopReply.signal)) {
+      for await (const event of agent.reply(message, stopReply.signal)) {
         if (event.type === "text") {
           answer.text += event.text;
           send("text", event.text);
@@ -96,11 +108,31 @@ export function chat(agent: Agent) {
   );
 
   routes.post("/", async (c) => {
-    const { text } = messageInput.parse(await c.req.json());
+    const form = await c.req.formData().catch(() => {
+      throw new HTTPException(400, { message: "The message isn't a form." });
+    });
+    const { text, photos } = messageInput.parse({
+      text: form.get("text") ?? "",
+      photos: form.getAll("photo"),
+    });
+    const images = await Promise.all(
+      photos.map(async (photo) => ({ bytes: await photo.bytes(), type: photo.type })),
+    );
     const state = await conversation();
     notBusy(state);
-    reply(state, text);
+    // Nothing waits from here on, so no other message can start a reply first.
+    const ids = images.map(({ bytes, type }) => addChatPhoto(db, bytes, type));
+    reply(state, { text, photos: ids });
     return c.body(null, 204);
+  });
+
+  // A photo's id is never used again, so browsers can keep it for good.
+  routes.get("/photos/:id{[0-9]+}", (c) => {
+    const photo = getChatPhoto(db, Number(c.req.param("id")));
+    if (!photo) throw new HTTPException(404, { message: "Not found" });
+    c.header("Content-Type", photo.contentType);
+    c.header("Cache-Control", "public, max-age=31536000, immutable");
+    return c.body(new Uint8Array(photo.image));
   });
 
   routes.post("/stop", (c) => {

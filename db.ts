@@ -332,6 +332,20 @@ export function deleteImage(db: DatabaseSync, exerciseId: number, kind: ImageKin
   );
 }
 
+/** Stores a photo sent in the chat and returns its id. */
+export function addChatPhoto(db: DatabaseSync, image: Uint8Array, contentType: string) {
+  const { lastInsertRowid } = db
+    .prepare("INSERT INTO chat_photos (image, content_type) VALUES (?, ?)")
+    .run(image, contentType);
+  return Number(lastInsertRowid);
+}
+
+export function getChatPhoto(db: DatabaseSync, id: number) {
+  return db
+    .prepare("SELECT image, content_type AS contentType FROM chat_photos WHERE id = ?")
+    .get(id) as { image: Uint8Array; contentType: string } | undefined;
+}
+
 /** Sets the day's note, or removes it when the note is empty. */
 export function setDayNote(db: DatabaseSync, day: string, notes: string) {
   if (notes) {

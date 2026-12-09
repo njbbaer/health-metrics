@@ -7,9 +7,9 @@ export class ApiError extends Error {
   }
 }
 
-// A body is sent as JSON, except an image, which is sent as is with its own type.
+// A body is sent as JSON, except an image or a form, which is sent as is with its own type.
 export async function request(method, path, body) {
-  const json = body !== undefined && !(body instanceof Blob);
+  const json = body !== undefined && !(body instanceof Blob) && !(body instanceof FormData);
   const response = await fetch(path, {
     method,
     headers: json ? { "Content-Type": "application/json" } : undefined,

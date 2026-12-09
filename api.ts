@@ -129,7 +129,7 @@ export function api(db: DatabaseSync, agent: Agent) {
     return c.json({ day: date, notes });
   });
 
-  api.route("/chat", chat(agent));
+  api.route("/chat", chat(agent, db));
 
   api.all("*", () => {
     throw new HTTPException(404, { message: "Not found" });

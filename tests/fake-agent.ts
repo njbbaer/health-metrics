@@ -1,7 +1,7 @@
-import type { Agent, AgentEvent, ChatMessage } from "../agent.ts";
+import type { Agent, AgentEvent, ChatMessage, UserMessage } from "../agent.ts";
 
 /** How a reply goes, as the events it gives for the user's message. */
-export type Reply = (text: string, signal: AbortSignal) => AsyncIterable<AgentEvent>;
+export type Reply = (message: UserMessage, signal: AbortSignal) => AsyncIterable<AgentEvent>;
 
 export type FakeAgent = Agent & { conversation: ChatMessage[]; replies: Reply[] };
 
@@ -16,8 +16,8 @@ export function fakeAgent(): FakeAgent {
     async history() {
       return structuredClone(this.conversation);
     },
-    reply(text, signal) {
-      return (this.replies.shift() ?? echo)(text, signal);
+    reply(message, signal) {
+      return (this.replies.shift() ?? echo)(message, signal);
     },
     async clear() {
       this.conversation = [];
@@ -25,7 +25,7 @@ export function fakeAgent(): FakeAgent {
   };
 }
 
-async function* echo(text: string): AsyncIterable<AgentEvent> {
+async function* echo({ text }: UserMessage): AsyncIterable<AgentEvent> {
   yield { type: "status", status: "Thinking" };
   yield { type: "text", text: `You said: ${text}` };
 }

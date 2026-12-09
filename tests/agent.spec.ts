@@ -74,10 +74,20 @@ test("a session shows as the user's messages and the text of each reply", () => 
       message("user", [{ type: "tool_result", content: "[]" }]),
       message("assistant", [{ type: "text", text: "Three." }]),
       message("user", "Thanks"),
+      message("user", [
+        { type: "text", text: "[Photo 3]" },
+        { type: "image" },
+        { type: "text", text: "[Photo 4]" },
+        { type: "image" },
+        { type: "text", text: "What is this?" },
+      ]),
+      message("user", [{ type: "text", text: "[Photo 5]" }, { type: "image" }]),
     ]),
   ).toEqual([
-    { role: "user", text: "How many sets?" },
+    { role: "user", text: "How many sets?", photos: [] },
     { role: "assistant", text: "Let me look.\n\nThree." },
-    { role: "user", text: "Thanks" },
+    { role: "user", text: "Thanks", photos: [] },
+    { role: "user", text: "What is this?", photos: [3, 4] },
+    { role: "user", text: "", photos: [5] },
   ]);
 });

@@ -142,10 +142,17 @@
                 <span x-show="!loaded" class="loading loading-spinner"></span>
                 <svg x-show="loaded" role="img" aria-label="Health Metrics" class="size-24 opacity-75"><use href="#icon-dumbbell"/></svg>
               </div>
-              <div class="space-y-4">
+              <div x-ref="conversation" class="space-y-4">
                 <!-- Your messages are in bubbles on the right, and Claude's replies run the full width. -->
                 <template x-for="(message, i) in messages" :key="i">
-                  <p x-show="message.text" class="whitespace-pre-wrap break-words" :class="message.role === 'user' && 'ml-auto w-fit max-w-[85%] rounded-box bg-base-200 px-4 py-2'" x-text="message.text"></p>
+                  <div x-show="message.text || message.photos?.length" class="space-y-2">
+                    <div x-show="message.photos?.length" class="flex flex-wrap justify-end gap-2">
+                      <template x-for="id in message.photos ?? []" :key="id">
+                        <img :src="`/api/chat/photos/${id}`" alt="Photo" class="max-h-60 max-w-[85%] rounded-box">
+                      </template>
+                    </div>
+                    <p x-show="message.text" class="whitespace-pre-wrap break-words" :class="message.role === 'user' && 'ml-auto w-fit max-w-[85%] rounded-box bg-base-200 px-4 py-2'" x-text="message.text"></p>
+                  </div>
                 </template>
                 <div x-show="busy && status" class="flex items-center gap-2 text-base-content/75">
                   <span class="loading loading-dots loading-sm"></span>
@@ -158,9 +165,25 @@
             <div class="shrink-0 border-t border-base-300 bg-base-200 py-3">
               <form class="mx-auto grid max-w-md gap-3 px-4" @submit.prevent="send()">
                 <div x-show="problem" role="alert" class="alert alert-error py-2"><span x-text="problem"></span></div>
+                <div x-show="photos.length" class="flex flex-wrap gap-2">
+                  <template x-for="(photo, i) in photos" :key="photo.url">
+                    <div class="relative">
+                      <img :src="photo.url" alt="Photo to send" class="size-16 rounded-box object-cover">
+                      <button type="button" class="btn btn-circle btn-xs absolute end-1 top-1" aria-label="Remove photo" @click="removePhoto(i)">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="size-3"><path d="M18 6 6 18M6 6l 12 12"/></svg>
+                      </button>
+                    </div>
+                  </template>
+                </div>
                 <div class="flex items-end gap-2">
-                  <textarea x-model="draft" rows="1" aria-label="Message" placeholder="Message" class="textarea field-sizing-content max-h-40 min-h-12 flex-1 resize-none text-base"></textarea>
-                  <button x-show="!busy" class="btn btn-primary btn-square size-12" :disabled="!draft.trim() || sending" aria-label="Send">
+                  <div class="relative flex-1">
+                    <textarea x-model="draft" rows="1" aria-label="Message" placeholder="Message" class="textarea field-sizing-content max-h-40 min-h-12 w-full resize-none pe-12 text-base"></textarea>
+                    <button type="button" class="btn btn-ghost btn-circle btn-sm absolute end-2 bottom-2 text-base-content/75" :disabled="reading || sending" aria-label="Add photo" @click="$refs.photoInput.click()">
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3zM15 13a3 3 0 1 1-6 0 3 3 0 1 1 6 0z"/></svg>
+                    </button>
+                  </div>
+                  <input type="file" accept="image/*" multiple x-ref="photoInput" class="hidden" @change="photosChosen($event)">
+                  <button x-show="!busy" class="btn btn-primary btn-square size-12" :disabled="!(draft.trim() || photos.length) || reading || sending" aria-label="Send">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="size-6"><path d="M5 12l 7-7 7 7M12 19V5"/></svg>
                   </button>
                   <button x-show="busy" type="button" class="btn btn-square size-12" :disabled="sending" aria-label="Stop" @click="stop()">

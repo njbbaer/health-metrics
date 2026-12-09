@@ -101,6 +101,35 @@ test("a failed reply says why", async ({ page, agent }) => {
   await expect(page.getByRole("alert")).toBeHidden();
 });
 
+// A 1×1 PNG.
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+test("photos go with a message", async ({ page, agent }) => {
+  let photos: number[] = [];
+  agent.replies.push(async function* (message) {
+    photos = message.photos;
+    yield { type: "text", text: "Nice machine." };
+  });
+  await go(page, "/chat");
+  const photo = (name: string) => ({ name, mimeType: "image/png", buffer: PNG });
+  await page.locator("input[type=file]").setInputFiles([photo("a.png"), photo("b.png")]);
+  await expect(page.getByRole("img", { name: "Photo to send" })).toHaveCount(2);
+  await page.getByRole("button", { name: "Remove photo" }).first().click();
+  await expect(page.getByRole("img", { name: "Photo to send" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(messages(page)).toHaveText(["Nice machine."]);
+  expect(photos).toEqual([1]);
+  await expect(page.getByRole("img", { name: "Photo to send" })).toHaveCount(0);
+  await page.reload();
+  await ready(page);
+  const sent = page.getByRole("img", { name: "Photo", exact: true });
+  await expect(sent).toHaveAttribute("src", "/api/chat/photos/1");
+  await expect.poll(() => sent.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
+});
+
 test("a new chat starts over", async ({ page, agent }) => {
   agent.conversation.push({ role: "user", text: "Hi" }, { role: "assistant", text: "Hello" });
   await go(page, "/chat");
@@ -138,13 +167,15 @@ test("a message needs text, and waits for the reply before it", async () => {
     });
   });
   const app = createApp(openDb(":memory:"), agent);
-  const post = (text: string) =>
-    app.request("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text }),
-    });
+  const post = (text: string, photo?: Blob) => {
+    const body = new FormData();
+    body.append("text", text);
+    if (photo) body.append("photo", photo);
+    return app.request("/api/chat", { method: "POST", body });
+  };
   expect((await post("  ")).status).toBe(400);
+  expect((await app.request("/api/chat", { method: "POST", body: "{}" })).status).toBe(400);
+  expect((await post("Hi", new Blob(["<svg/>"], { type: "image/svg+xml" }))).status).toBe(400);
   expect((await post("First")).status).toBe(204);
   expect((await post("Second")).status).toBe(409);
   expect((await app.request("/api/chat", { method: "DELETE" })).status).toBe(409);

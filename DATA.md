@@ -14,7 +14,7 @@ Steps and distance aren't stored. `static/data.js` works them out from the inter
 
 ## Photos
 
-A photo in `exercise_images` shows an exercise's machine, for identifying it.
+A photo in `exercise_images` shows an exercise's machine, for identifying it. The app caches an image by its `created_at`, so a replaced image needs a new one.
 
 ## Tips
 

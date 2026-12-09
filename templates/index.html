@@ -28,7 +28,7 @@
          It's hidden with the hidden attribute, which changes in the same step as the other screen, where x-show would wait a frame. -->
     <div :hidden="route.name !== 'feed'" x-data="feedPage()" class="flex h-full flex-col">
       <!-- The bottom padding leaves room to scroll the last day out from under the buttons. -->
-      <main class="mx-auto max-w-md min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-4 pt-5 pb-40">
+      <main class="mx-auto max-w-md min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-4 pt-5 pb-24">
         <template x-for="day in days" :key="day.day">
           <section class="mb-6">
             <h2 class="mb-1">
@@ -62,9 +62,9 @@
         </template>
       </main>
 
-      <div class="fixed end-6 bottom-6 flex flex-col items-center gap-3">
-        <a href="/chat" class="btn btn-circle btn-neutral size-12 shadow-lg" aria-label="Chat">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-6"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+      <div class="fixed end-6 bottom-6 flex items-center gap-3">
+        <a href="/chat" class="btn btn-circle size-14 [--btn-color:var(--color-raised)]" aria-label="Chat">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="size-7"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
         </a>
         <a href="/new" class="btn btn-circle btn-primary size-16" aria-label="Add">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="size-8"><path d="M12 5v14M5 12h14"/></svg>

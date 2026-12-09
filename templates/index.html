@@ -103,9 +103,17 @@
             </header>
 
             <main class="mx-auto max-w-md min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-6">
+              <div x-show="!searching" class="mb-3 grid grid-cols-3 gap-2">
+                <template x-for="row in others" :key="row.key">
+                  <a :href="row.href" :aria-label="row.name" class="flex flex-col items-center gap-2 rounded-box bg-base-200 px-2 py-4 active:bg-base-300">
+                    <svg class="size-7 text-base-content/75" :class="row.doneToday && 'opacity-50'"><use :href="`#icon-${row.glyph}`"/></svg>
+                    <span class="badge badge-ghost" :class="row.doneToday && 'opacity-50'" x-text="row.label"></span>
+                  </a>
+                </template>
+              </div>
               <div x-show="filtered.length" class="list rounded-box bg-base-200">
                 <template x-for="row in filtered" :key="row.key">
-                  <a :href="row.href" class="list-row items-center active:bg-base-300">
+                  <a :href="row.href" class="list-row items-center active:bg-base-300" :class="row.doneToday && 'opacity-50'">
                     <div class="grid size-10 place-items-center overflow-hidden rounded-box bg-base-300 text-base-content/75">
                       <img x-show="row.icon" :src="row.icon" alt="" loading="lazy" class="size-full object-contain p-0.5">
                       <svg x-show="!row.icon" class="size-6"><use :href="`#icon-${row.glyph}`"/></svg>
@@ -115,7 +123,7 @@
                       <span class="text-lg" :class="row.pills.length ? 'basis-full' : 'flex-1'" x-text="row.name"></span>
                       <!-- The muscles the exercise works most, with the ones most in need of work highlighted. -->
                       <template x-for="pill in row.pills" :key="pill.name"><span class="badge" :class="pill.highlighted ? 'badge-primary' : 'badge-neutral'" x-text="pill.name"></span></template>
-                      <span class="badge ml-auto" :class="row.doneToday ? 'badge-primary' : 'badge-ghost'" x-text="row.label"></span>
+                      <span class="badge badge-ghost ml-auto" x-text="row.label"></span>
                     </div>
                   </a>
                 </template>

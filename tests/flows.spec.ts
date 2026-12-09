@@ -52,10 +52,12 @@ test("add lists the exercises that would help most first, and search covers it a
   await arrive(page, "/new");
   const names = await addNames(page);
   expect(names.slice(0, 5)).toEqual(RECOMMENDED);
-  // The rest have no muscles, so they go by when they were last done. The treadmill was 9 days
-  // ago, the stairstepper 2, and the plank 4.
-  expect(names.at(-1)).toBe("Treadmill");
-  expect(names.indexOf("Stairstepper")).toBeLessThan(names.indexOf("Plank"));
+  // The rest have no muscles, so they go by when they were last done: the plank 4 days ago, and
+  // the pull-up 6. Cardio and the weigh-in have their own row.
+  expect(names.indexOf("Plank")).toBeLessThan(names.indexOf("Pull-up"));
+  expect(names).not.toContain("Treadmill");
+  await expect(page.getByRole("link", { name: "Treadmill" })).toContainText("9d ago");
+  await expect(page.getByRole("link", { name: "Stairstepper" })).toContainText("2d ago");
   // Pills show the muscles an exercise works most.
   const row = (name: string) => page.locator("main:visible .list-row", { hasText: name });
   await expect(row("Leg Press")).toContainText("Quads");
@@ -65,28 +67,32 @@ test("add lists the exercises that would help most first, and search covers it a
   const search = page.getByPlaceholder("Search");
   await search.fill("TREADMILL");
   await expect(page.locator("main:visible .list-row:visible")).toHaveText(["Treadmill 9d ago"]);
+  await expect(page.getByRole("link", { name: "Stairstepper" })).toBeHidden();
   await search.fill("");
   await page.getByRole("link", { name: "Treadmill" }).click();
   await arrive(page, "/cardio/new?machine=treadmill");
   await expect(page.getByRole("heading", { name: "Treadmill" })).toBeVisible();
 });
 
-test("an exercise logged today goes below the recommendations", async ({ page }) => {
+test("what's been done today leaves the list until searched for", async ({ page }) => {
   await go(page, "/entries/new?exercise=2");
   await fillFirstSet(page);
   await page.getByRole("button", { name: "+ Add set" }).click();
   await page.getByRole("button", { name: "Save" }).click();
   await arrive(page, "/");
+  await go(page, "/weigh-ins/new");
+  await page.getByLabel("Weight").fill("182");
+  await page.getByRole("button", { name: "Save" }).click();
+  await arrive(page, "/");
   await page.getByRole("link", { name: "Add" }).click();
   await arrive(page, "/new");
-  // It's the most recently done of the rest.
-  expect((await addNames(page)).slice(0, 5)).toEqual([
-    "Leg Press",
-    "Lat Pulldown",
-    "Leg Extension",
-    "Bicep Curl",
-    "Incline DB Press",
-  ]);
+  expect(await addNames(page)).not.toContain("Incline DB Press");
+  await expect(page.getByRole("link", { name: "Weigh-in" })).toContainText("Today");
+  await page.getByPlaceholder("Search").fill("incline");
+  const found = page.locator("main:visible .list-row:visible");
+  await expect(found).toHaveCount(1);
+  await expect(found).toContainText("Incline DB Press");
+  await expect(found).toContainText("Today");
 });
 
 test("log cardio and a weigh-in", async ({ page }) => {

@@ -177,19 +177,18 @@ function addPage() {
   const db = getData();
   const entriesByExercise = Map.groupBy(db.entries, (e) => e.exerciseId);
   const recommend = recommender(db, isoDay(0));
-  // The exercises that would help most right now come first. The rest, which have no muscles to
-  // score or were already done today, follow by when they were last done.
-  const rows = [
-    ...db.exercises.map((ex) => ({
-      key: `e${ex.id}`,
-      name: ex.name,
-      href: `/entries/new?exercise=${ex.id}`,
-      icon: ex.icon,
-      glyph: "dumbbell",
-      score: recommend.score(ex),
-      pills: recommend.pills(ex),
-      ...recency(newest(entriesByExercise.get(ex.id) ?? [])),
-    })),
+  const exercises = db.exercises.map((ex) => ({
+    key: `e${ex.id}`,
+    name: ex.name,
+    href: `/entries/new?exercise=${ex.id}`,
+    icon: ex.icon,
+    glyph: "dumbbell",
+    score: recommend.score(ex),
+    pills: recommend.pills(ex),
+    ...recency(newest(entriesByExercise.get(ex.id) ?? [])),
+  }));
+  // Cardio and weigh-ins have a row of their own at the top, in fixed places.
+  const others = [
     ...Object.entries(MACHINES).map(([machine, name]) => ({
       key: machine,
       name,
@@ -206,13 +205,24 @@ function addPage() {
       pills: [],
       ...recency(newest(db.weighIns)),
     },
-  ].sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || byRecency(a, b));
+  ];
+  // The exercises that would help most right now come first. The rest, which have no muscles to
+  // score, follow by when they were last done. The list leaves out what's been done today, and a
+  // search covers everything.
+  const rows = [...exercises, ...others].sort(
+    (a, b) => (b.score ?? 0) - (a.score ?? 0) || byRecency(a, b),
+  );
+  const toDo = rows.filter((row) => exercises.includes(row) && !row.doneToday);
 
   return {
     q: "",
+    others,
+    get searching() {
+      return this.q.trim() !== "";
+    },
     get filtered() {
       const q = this.q.trim().toLowerCase();
-      return q ? rows.filter((r) => r.name.toLowerCase().includes(q)) : rows;
+      return q ? rows.filter((r) => r.name.toLowerCase().includes(q)) : toDo;
     },
   };
 }

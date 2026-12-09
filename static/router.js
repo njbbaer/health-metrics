@@ -36,9 +36,13 @@ export function returnToFeed() {
   else navigation.navigate("/", { history: "replace" });
 }
 
+// A form with unsaved edits can stop it, which rejects its promises.
 export function goBack() {
-  if (navigation.canGoBack) navigation.back();
-  else navigation.navigate("/", { history: "replace" });
+  const { committed, finished } = navigation.canGoBack
+    ? navigation.back()
+    : navigation.navigate("/", { history: "replace" });
+  committed.catch(() => {});
+  finished.catch(() => {});
 }
 
 // Each screen scrolls in its own <main>, so its position is saved per history entry and
@@ -82,6 +86,11 @@ const FORM_ROUTES = ["entry", "cardio", "weighIn"];
 export function keepForm(routeName) {
   if (activeForm && FORM_ROUTES.includes(routeName))
     navigation.updateCurrentEntry({ state: { form: activeForm.formState() } });
+}
+
+// Whether the form on screen has unsaved edits and stays on this try at leaving it.
+export function holdForm(routeName) {
+  return activeForm !== null && FORM_ROUTES.includes(routeName) && activeForm.hold();
 }
 
 export const FEED = matchRoute("/");

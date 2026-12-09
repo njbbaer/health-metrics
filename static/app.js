@@ -25,6 +25,7 @@ import { recommender } from "./recommend.js";
 import {
   FEED,
   goBack,
+  holdForm,
   keepForm,
   keptForm,
   matchRoute,
@@ -245,6 +246,8 @@ function addPage() {
 // that's kept with its history entry. Exercise and Cardio keep their list of sets or intervals
 // in `rows`.
 function formBase({ record, collection, path, keep }, screen) {
+  // What Save would store before any edits, to tell whether there are unsaved ones.
+  let pristine;
   const base = {
     record,
     // The header shows the icon when there is one, and otherwise the glyph.
@@ -262,10 +265,11 @@ function formBase({ record, collection, path, keep }, screen) {
 
     init() {
       registerForm(this);
+      this.fill();
+      pristine = this.values();
       const kept = keptForm();
       if (kept) this.restore(kept);
       this.refreshLast();
-      if (!kept) this.fill();
     },
     restore(kept) {
       Object.assign(this, kept, kept.rows ? { rows: kept.rows.map(keyed) } : {});
@@ -274,6 +278,12 @@ function formBase({ record, collection, path, keep }, screen) {
     // hold Alpine's proxies.
     formState() {
       return this.done ? null : JSON.parse(JSON.stringify(pick(this, ["day", "notes", ...keep])));
+    },
+    // The first try at leaving with unsaved edits stays and flashes Save, and the next one leaves.
+    hold() {
+      if (this.done || this.armed === "leave" || sameData(this.values(), pristine)) return false;
+      this.armed = "leave";
+      return true;
     },
     // A new form always shows Save, and its required fields block saving until they're filled.
     get hasChanges() {
@@ -791,6 +801,11 @@ function app() {
           event.navigationType === "reload"
         )
           return;
+        // A link keeps the form behind you in history, so only going back or forward is held.
+        if (event.cancelable && event.navigationType !== "push" && holdForm(this.route.name)) {
+          event.preventDefault();
+          return;
+        }
         const route = matchRoute(event.destination.url);
         if (!route) return;
         saveScroll();

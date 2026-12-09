@@ -345,7 +345,7 @@
             <div x-show="hasChanges || error" class="shrink-0 border-t border-base-300 bg-base-200 py-3">
               <div class="mx-auto grid max-w-md gap-3 px-4">
                 <div x-show="error" role="alert" class="alert alert-error py-2"><span x-text="error"></span></div>
-                <button x-show="hasChanges" type="submit" form="record-form" class="btn btn-primary btn-block h-16 text-lg" :disabled="saving || !canSave">
+                <button x-show="hasChanges" type="submit" form="record-form" class="btn btn-primary btn-block h-16 text-lg" :class="armed === 'leave' && 'animate-flash'" :disabled="saving || !canSave">
                   <span x-show="saving" class="loading loading-spinner"></span>
                   Save
                 </button>

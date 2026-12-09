@@ -6,6 +6,16 @@
   logs: false;
 }
 
+@theme {
+  --animate-flash: flash 0.3s ease-in-out 2;
+
+  @keyframes flash {
+    50% {
+      filter: brightness(2);
+    }
+  }
+}
+
 /* Hides Alpine's components until it has rendered them. */
 [x-cloak] {
   /* biome-ignore lint/complexity/noImportantStyles: it must win over display utilities. */

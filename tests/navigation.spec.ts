@@ -22,6 +22,32 @@ test("back arrow returns to the previous page", async ({ page }) => {
   await arrive(page, "/new");
 });
 
+test("back flashes Save once before leaving unsaved edits", async ({ page }) => {
+  await openLatPulldownFromFeed(page);
+  await page.getByRole("link", { name: "Back" }).click();
+  await arrive(page, "/new");
+  await page.getByRole("link", { name: "Lat Pulldown" }).click();
+  await arrive(page, "/entries/new?exercise=1");
+  await fillFirstSet(page);
+  await page.getByRole("link", { name: "Back" }).click();
+  await expect(page.getByRole("button", { name: "Save" })).toHaveClass(/animate-flash/);
+  await page.getByRole("link", { name: "Back" }).click();
+  await arrive(page, "/new");
+});
+
+test("the browser's back flashes Save too", async ({ page }) => {
+  await go(page, "/");
+  await page.locator("main section").nth(1).getByText("Lat Pulldown").click();
+  await arrive(page, "/entries/10");
+  await page.getByLabel("Set 1 reps", { exact: true }).fill("99");
+  // The page stops this back, so Playwright would wait for it forever.
+  void page.goBack().catch(() => {});
+  await expect(page.getByRole("button", { name: "Save" })).toHaveClass(/animate-flash/);
+  await expect(page).toHaveURL(/\/entries\/10$/);
+  await page.goBack();
+  await arrive(page, "/");
+});
+
 test("back after save leaves the app", async ({ page }) => {
   await openLatPulldownFromFeed(page);
   await fillFirstSet(page);

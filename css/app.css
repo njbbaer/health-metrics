@@ -7,9 +7,6 @@
 }
 
 @theme {
-  /* A surface raised above the page. */
-  --color-raised: color-mix(in oklab, var(--color-base-content) 16%, var(--color-base-100));
-
   --animate-flash: flash 0.3s ease-in-out 2;
 
   @keyframes flash {

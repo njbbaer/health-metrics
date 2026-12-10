@@ -44,9 +44,9 @@
               <div x-show="day.items.length" class="list rounded-box bg-base-200 text-base">
                 <template x-for="item in day.items" :key="item.key">
                   <a :href="item.href" class="list-row items-center py-3 active:bg-base-300">
-                    <div class="grid size-10 place-items-center overflow-hidden rounded-box bg-base-300 text-base-content/75">
-                      <img x-show="item.icon" :src="item.icon" alt="" loading="lazy" class="size-full object-contain p-0.5">
-                      <svg x-show="!item.icon" class="size-6"><use :href="`#icon-${item.glyph}`"/></svg>
+                    <div class="grid size-10 place-items-center overflow-hidden rounded-box text-base-content/75">
+                      <img x-show="item.icon" :src="item.icon" alt="" loading="lazy" class="size-full object-contain">
+                      <svg x-show="!item.icon" class="size-7"><use :href="`#icon-${item.glyph}`"/></svg>
                     </div>
                     <div class="list-col-grow min-w-0">
                       <div class="font-semibold" x-text="item.title"></div>
@@ -120,9 +120,9 @@
               <div x-show="filtered.length" class="list rounded-box bg-base-200">
                 <template x-for="row in filtered" :key="row.key">
                   <a :href="row.href" class="list-row items-center active:bg-base-300" :class="row.doneToday && 'opacity-50'">
-                    <div class="grid size-10 place-items-center overflow-hidden rounded-box bg-base-300 text-base-content/75">
-                      <img x-show="row.icon" :src="row.icon" alt="" loading="lazy" class="size-full object-contain p-0.5">
-                      <svg x-show="!row.icon" class="size-6"><use :href="`#icon-${row.glyph}`"/></svg>
+                    <div class="grid size-10 place-items-center overflow-hidden rounded-box text-base-content/75">
+                      <img x-show="row.icon" :src="row.icon" alt="" loading="lazy" class="size-full object-contain">
+                      <svg x-show="!row.icon" class="size-7"><use :href="`#icon-${row.glyph}`"/></svg>
                     </div>
                     <!-- A row with pills gives its name the whole first line, and the pills and when it was last done share the next. -->
                     <div class="list-col-grow flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1.75">
@@ -145,10 +145,8 @@
                 <a href="/" class="btn btn-ghost btn-square btn-lg" aria-label="Back" @click.prevent="goBack()">
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="size-6"><path d="M15 18l-6-6 6-6"/></svg>
                 </a>
-                <div class="grid size-12 shrink-0 place-items-center rounded-box bg-base-200 text-base-content/75">
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-6"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2zM18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></svg>
-                </div>
-                <h1 class="ml-2 text-xl font-semibold">Chat</h1>
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-7 shrink-0 text-base-content/75"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2zM18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></svg>
+                <h1 class="ml-3 text-xl font-semibold">Chat</h1>
                 <svg x-show="!connected" role="img" aria-label="Not connected" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="ml-1 size-5 text-warning"><path d="m2 2 20 20M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07"/></svg>
                 <button type="button" x-show="messages.length" class="btn btn-ghost ms-auto" :disabled="busy || sending" @click="newChat()">New chat</button>
               </div>
@@ -226,11 +224,11 @@
                   <template x-if="r.name === 'entry'">
                     <button type="button" class="absolute inset-0 rounded-box active:bg-base-200" aria-label="Edit exercise" @click="openEdit()"></button>
                   </template>
-                  <div class="pointer-events-none relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-box bg-base-200 text-base-content/75">
-                    <img x-show="icon" :src="icon" alt="" class="size-full object-contain p-1">
-                    <svg x-show="!icon" class="size-6"><use :href="`#icon-${glyph}`"/></svg>
+                  <div class="pointer-events-none relative grid size-7 shrink-0 place-items-center overflow-hidden rounded-box text-base-content/75">
+                    <img x-show="icon" :src="icon" alt="" class="size-full object-contain">
+                    <svg x-show="!icon" class="size-7"><use :href="`#icon-${glyph}`"/></svg>
                   </div>
-                  <div class="pointer-events-none relative ml-3 min-w-0 flex-1">
+                  <div class="pointer-events-none relative ml-4 min-w-0 flex-1">
                     <h1 class="truncate text-xl font-semibold" x-text="title"></h1>
                     <div class="pointer-events-auto relative w-fit">
                       <button type="button" class="flex items-center gap-1.5 py-0.5 pr-2 text-sm text-base-content/75" @click="pickDate()">

@@ -2,6 +2,7 @@
 // Its tools read and change the app's database, show an exercise's photo, and search and read the
 // web. A conversation is an Agent SDK session, which Claude Code keeps in its config directory.
 
+import type { UUID } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +10,8 @@ import type { DatabaseSync } from "node:sqlite";
 import {
   archiveSession,
   createSdkMcpServer,
+  deleteSession,
+  forkSession,
   getSessionMessages,
   listSessions,
   type Options,
@@ -29,11 +32,14 @@ const INSTRUCTIONS = ["CHAT.md", "DATA.md"].map((file) => new URL(file, import.m
 // The most a tool result says, so one broad query can't flood the conversation.
 const MAX_RESULT = 50_000;
 
-/** A message the user sends, with its photos by their ids in `chat_photos`. */
-export type UserMessage = { text: string; photos: number[] };
+/**
+ * A message the user sends, with its id in the session and its photos by their ids in
+ * `chat_photos`.
+ */
+export type UserMessage = { id: string; text: string; photos: number[] };
 
-/** A message in the chat. Only the user's have photos. */
-export type ChatMessage = { role: "user" | "assistant"; text: string; photos?: number[] };
+/** A message in the chat. */
+export type ChatMessage = ({ role: "user" } & UserMessage) | { role: "assistant"; text: string };
 
 // The types of image Claude reads.
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"] as const;
@@ -53,16 +59,19 @@ export type Agent = {
   reply(message: UserMessage, signal: AbortSignal): AsyncIterable<AgentEvent>;
   /** Starts a new conversation and archives the old one. */
   clear(): Promise<void>;
+  /** Takes the user's message with this id out of the conversation, with everything after it. */
+  takeBack(id: string): Promise<void>;
 };
 
 export function claudeAgent(db: DatabaseSync): Agent {
   // The conversation's session: undefined until it's looked up, and null before its first message.
+  // Every other session is archived.
   let session: string | null | undefined;
 
   async function current() {
     if (session === undefined) {
-      const [latest] = await listSessions({ dir: DIR, limit: 1, includeWorktrees: false });
-      session = latest && !latest.archived ? latest.sessionId : null;
+      const sessions = await listSessions({ dir: DIR, includeWorktrees: false });
+      session = sessions.find(({ archived }) => !archived)?.sessionId ?? null;
     }
     return session;
   }
@@ -103,12 +112,27 @@ export function claudeAgent(db: DatabaseSync): Agent {
       if (id) await archiveSession(id, { dir: DIR });
       session = null;
     },
+
+    // The conversation goes on in a copy of itself up to the message, and the original is
+    // deleted. A message that failed before the session got it has nothing to take back.
+    async takeBack(id) {
+      const original = await current();
+      if (!original) return;
+      const history = await getSessionMessages(original, { dir: DIR });
+      const at = history.findIndex((message) => message.uuid === id);
+      if (at < 0) return;
+      const before = history[at - 1];
+      session = before
+        ? (await forkSession(original, { dir: DIR, upToMessageId: before.uuid })).sessionId
+        : null;
+      await deleteSession(original, { dir: DIR });
+    },
   };
 }
 
 async function* prompt(
   db: DatabaseSync,
-  { text, photos }: UserMessage,
+  { id, text, photos }: UserMessage,
 ): AsyncGenerator<SDKUserMessage> {
   type Blocks = Exclude<Extract<SDKUserMessage["message"], { role: "user" }>["content"], string>;
   const content: Blocks = [];
@@ -128,7 +152,12 @@ async function* prompt(
     );
   }
   if (text) content.push({ type: "text", text });
-  yield { type: "user", message: { role: "user", content }, parent_tool_use_id: null };
+  yield {
+    type: "user",
+    uuid: id as UUID,
+    message: { role: "user", content },
+    parent_tool_use_id: null,
+  };
 }
 
 function options(db: DatabaseSync): Options {
@@ -296,7 +325,7 @@ type Content = string | { type: string; text?: string }[];
  */
 export function chatMessages(history: SessionMessage[]): ChatMessage[] {
   const messages: ChatMessage[] = [];
-  for (const { type, message } of history) {
+  for (const { type, uuid, message } of history) {
     if (type === "system") continue;
     const { content } = message as { content: Content };
     const texts =
@@ -313,7 +342,7 @@ export function chatMessages(history: SessionMessage[]): ChatMessage[] {
       .join("\n\n");
     if (!text && !photos.length) continue;
     const last = messages.at(-1);
-    if (type === "user") messages.push({ role: type, text, photos });
+    if (type === "user") messages.push({ role: type, id: uuid, text, photos });
     else if (last?.role === "assistant") last.text += `\n\n${text}`;
     else messages.push({ role: type, text });
   }

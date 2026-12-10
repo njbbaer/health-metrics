@@ -63,8 +63,9 @@ test("a reply's text and steps become the chat's events", () => {
 });
 
 test("a session shows as the user's messages and the text of each reply", () => {
+  let uuid = 0;
   const message = (type: "user" | "assistant", content: unknown) =>
-    ({ type, message: { role: type, content } }) as SessionMessage;
+    ({ type, uuid: String(++uuid), message: { role: type, content } }) as SessionMessage;
   expect(
     chatMessages([
       message("user", [{ type: "text", text: "How many sets?" }]),
@@ -84,10 +85,10 @@ test("a session shows as the user's messages and the text of each reply", () => 
       message("user", [{ type: "text", text: "[Photo 5]" }, { type: "image" }]),
     ]),
   ).toEqual([
-    { role: "user", text: "How many sets?", photos: [] },
+    { role: "user", id: "1", text: "How many sets?", photos: [] },
     { role: "assistant", text: "Let me look.\n\nThree." },
-    { role: "user", text: "Thanks", photos: [] },
-    { role: "user", text: "What is this?", photos: [3, 4] },
-    { role: "user", text: "", photos: [5] },
+    { role: "user", id: "7", text: "Thanks", photos: [] },
+    { role: "user", id: "8", text: "What is this?", photos: [3, 4] },
+    { role: "user", id: "9", text: "", photos: [5] },
   ]);
 });

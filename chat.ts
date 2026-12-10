@@ -3,6 +3,7 @@
 // and whenever more than a reply's text changes, a `text` event with each bit of reply text as
 // it's written, which goes on the end of the last message, and a `ping` every few seconds.
 
+import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
@@ -40,6 +41,7 @@ export function chat(agent: Agent, db: DatabaseSync) {
   const screens = new Set<SSEStreamingApi>();
   let loaded: Promise<State> | undefined;
   let stopReply: AbortController | null = null;
+  let replying = Promise.resolve();
 
   // The conversation loads when it's first needed. A failed load is tried again the next time.
   function conversation() {
@@ -122,7 +124,7 @@ export function chat(agent: Agent, db: DatabaseSync) {
     notBusy(state);
     // Nothing waits from here on, so no other message can start a reply first.
     const ids = images.map(({ bytes, type }) => addChatPhoto(db, bytes, type));
-    reply(state, { text, photos: ids });
+    replying = reply(state, { id: randomUUID(), text, photos: ids });
     return c.body(null, 204);
   });
 
@@ -138,6 +140,28 @@ export function chat(agent: Agent, db: DatabaseSync) {
   routes.post("/stop", (c) => {
     stopReply?.abort();
     return c.body(null, 204);
+  });
+
+  // Takes back the user's last message and the reply to it, which is stopped first, and gives the
+  // message back to be edited.
+  routes.post("/take-back", async (c) => {
+    const state = await conversation();
+    stopReply?.abort();
+    await replying;
+    notBusy(state);
+    const message = state.messages.findLast(({ role }) => role === "user");
+    if (message?.role !== "user") {
+      throw new HTTPException(409, { message: "There's no message to take back." });
+    }
+    state.busy = true;
+    try {
+      await agent.takeBack(message.id);
+      Object.assign(state, { messages: await agent.history(), error: "" });
+    } finally {
+      state.busy = false;
+    }
+    send("state", state);
+    return c.json({ text: message.text, photos: message.photos });
   });
 
   // A new chat. The conversation counts as busy while it's archived, so no reply starts in it.

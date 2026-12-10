@@ -6,8 +6,8 @@ export type Reply = (message: UserMessage, signal: AbortSignal) => AsyncIterable
 export type FakeAgent = Agent & { conversation: ChatMessage[]; replies: Reply[] };
 
 /**
- * A stand-in for Claude. The conversation it starts with is `conversation`, and it gives the
- * replies a test puts in `replies`, in order, then echoes each message.
+ * A stand-in for Claude. Its conversation is `conversation`, and it gives the replies a test puts
+ * in `replies`, in order, then echoes each message.
  */
 export function fakeAgent(): FakeAgent {
   return {
@@ -16,11 +16,26 @@ export function fakeAgent(): FakeAgent {
     async history() {
       return structuredClone(this.conversation);
     },
-    reply(message, signal) {
-      return (this.replies.shift() ?? echo)(message, signal);
+    async *reply(message, signal) {
+      this.conversation.push({ role: "user", ...message });
+      const answer = { role: "assistant" as const, text: "" };
+      try {
+        for await (const event of (this.replies.shift() ?? echo)(message, signal)) {
+          if (event.type === "text") answer.text += event.text;
+          yield event;
+        }
+      } finally {
+        if (answer.text) this.conversation.push(answer);
+      }
     },
     async clear() {
       this.conversation = [];
+    },
+    async takeBack(id) {
+      const at = this.conversation.findIndex(
+        (message) => message.role === "user" && message.id === id,
+      );
+      if (at >= 0) this.conversation.splice(at);
     },
   };
 }

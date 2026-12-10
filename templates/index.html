@@ -152,15 +152,15 @@
                 <svg x-show="loaded" role="img" aria-label="Health Metrics" class="size-24 opacity-75"><use href="#icon-dumbbell"/></svg>
               </div>
               <div x-ref="conversation" class="space-y-4">
-                <!-- Your messages are in bubbles on the right, and Claude's replies run the full width. -->
+                <!-- Your messages are in bubbles on the right, and Claude's replies run the full width. A long press or right-click on your last message takes it back to edit. -->
                 <template x-for="(message, i) in messages" :key="i">
-                  <div x-show="message.text || message.photos?.length" class="space-y-2">
+                  <div x-show="message.text || message.photos?.length" class="space-y-2" :class="i === lastSent && 'pointer-coarse:select-none'">
                     <div x-show="message.photos?.length" class="flex flex-wrap justify-end gap-2">
                       <template x-for="id in message.photos ?? []" :key="id">
-                        <img :src="`/api/chat/photos/${id}`" alt="Photo" class="max-h-60 max-w-[85%] rounded-box">
+                        <img :src="`/api/chat/photos/${id}`" alt="Photo" class="max-h-60 max-w-[85%] rounded-box" @contextmenu="i === lastSent && edit($event)">
                       </template>
                     </div>
-                    <p x-show="message.text" class="whitespace-pre-wrap break-words" :class="message.role === 'user' && 'ml-auto w-fit max-w-[85%] rounded-box bg-base-200 px-4 py-2'" x-text="message.text"></p>
+                    <p x-show="message.text" class="whitespace-pre-wrap break-words" :class="message.role === 'user' && 'ml-auto w-fit max-w-[85%] rounded-box bg-base-200 px-4 py-2'" x-text="message.text" @contextmenu="i === lastSent && edit($event)"></p>
                   </div>
                 </template>
                 <div x-show="busy && status" class="flex items-center gap-2 text-base-content/75">

@@ -787,6 +787,10 @@ function chatPage() {
       URL.revokeObjectURL(this.photos[i].url);
       this.photos.splice(i, 1);
     },
+    setPhotos(blobs) {
+      for (const photo of this.photos) URL.revokeObjectURL(photo.url);
+      this.photos = blobs.map((blob) => ({ blob, url: URL.createObjectURL(blob) }));
+    },
     async send() {
       pinned = true;
       scrollToEnd();
@@ -796,8 +800,26 @@ function chatPage() {
         for (const photo of this.photos) form.append("photo", photo.blob);
         await request("POST", "/api/chat", form);
         this.draft = "";
-        for (const photo of this.photos) URL.revokeObjectURL(photo.url);
-        this.photos = [];
+        this.setPhotos([]);
+      });
+    },
+    // Where your last message is, the one you can edit.
+    get lastSent() {
+      return this.messages.findLastIndex((message) => message.role === "user");
+    },
+    // Takes back your last message and the reply to it, and puts the message back in the box. A
+    // right-click with text selected is left to the browser, to copy it.
+    edit(event) {
+      if (String(getSelection())) return;
+      event.preventDefault();
+      if (this.sending || this.reading) return;
+      return this.ask("Couldn't edit", async () => {
+        const { text, photos } = await request("POST", "/api/chat/take-back");
+        this.draft = text;
+        const blobs = await Promise.all(
+          photos.map((id) => fetch(`/api/chat/photos/${id}`).then((response) => response.blob())),
+        );
+        this.setPhotos(blobs);
       });
     },
     stop() {

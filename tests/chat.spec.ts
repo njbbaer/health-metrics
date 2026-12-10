@@ -149,10 +149,79 @@ test("photos go with a message", async ({ page, agent }) => {
   const sent = page.getByRole("img", { name: "Photo", exact: true });
   await expect(sent).toHaveAttribute("src", "/api/chat/photos/1");
   await expect.poll(() => sent.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
+  await sent.click({ button: "right" });
+  await expect(sent).toBeHidden();
+  await expect(page.getByRole("img", { name: "Photo to send" })).toHaveCount(1);
+});
+
+test("your last message can be taken back, edited, and sent again", async ({ page, agent }) => {
+  await go(page, "/chat");
+  await send(page, "Log bench");
+  await send(page, "Hw many sets?");
+  await expect(messages(page)).toHaveText([
+    "Log bench",
+    "You said: Log bench",
+    "Hw many sets?",
+    "You said: Hw many sets?",
+  ]);
+  // Only the last message can be taken back.
+  await messages(page).first().click({ button: "right" });
+  await messages(page).nth(2).click({ button: "right" });
+  await expect(messages(page)).toHaveText(["Log bench", "You said: Log bench"]);
+  await expect(page.getByLabel("Message")).toHaveValue("Hw many sets?");
+  await send(page, "How many sets?");
+  await expect(messages(page)).toHaveText([
+    "Log bench",
+    "You said: Log bench",
+    "How many sets?",
+    "You said: How many sets?",
+  ]);
+  expect(agent.conversation.map(({ text }) => text)).toEqual([
+    "Log bench",
+    "You said: Log bench",
+    "How many sets?",
+    "You said: How many sets?",
+  ]);
+});
+
+test.describe("with a mouse", () => {
+  test.use({ hasTouch: false });
+
+  test("a right-click on selected text in your last message is left to the browser", async ({
+    page,
+  }) => {
+    await go(page, "/chat");
+    await send(page, "Hw many sets?");
+    const sent = messages(page).first();
+    await expect(messages(page)).toHaveCount(2);
+    await sent.selectText();
+    await sent.click({ button: "right" });
+    await sent.click();
+    await sent.click({ button: "right" });
+    await expect(messages(page)).toHaveCount(0);
+    await expect(page.getByLabel("Message")).toHaveValue("Hw many sets?");
+  });
+});
+
+test("taking back a message stops the reply to it", async ({ page, agent }) => {
+  agent.replies.push(async function* (_message, signal) {
+    yield { type: "text", text: "Looking into it" };
+    await new Promise((resolve) => signal.addEventListener("abort", resolve));
+  });
+  await go(page, "/chat");
+  await send(page, "Find research");
+  await expect(messages(page)).toHaveText(["Find research", "Looking into it"]);
+  await messages(page).first().click({ button: "right" });
+  await expect(messages(page)).toHaveCount(0);
+  await expect(page.getByLabel("Message")).toHaveValue("Find research");
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
 });
 
 test("a new chat starts over", async ({ page, agent }) => {
-  agent.conversation.push({ role: "user", text: "Hi" }, { role: "assistant", text: "Hello" });
+  agent.conversation.push(
+    { role: "user", id: "1", text: "Hi", photos: [] },
+    { role: "assistant", text: "Hello" },
+  );
   await go(page, "/chat");
   await expect(messages(page)).toHaveText(["Hi", "Hello"]);
   await page.getByRole("button", { name: "New chat" }).click();
@@ -194,6 +263,7 @@ test("a message needs text, and waits for the reply before it", async () => {
     if (photo) body.append("photo", photo);
     return app.request("/api/chat", { method: "POST", body });
   };
+  expect((await app.request("/api/chat/take-back", { method: "POST" })).status).toBe(409);
   expect((await post("  ")).status).toBe(400);
   expect((await app.request("/api/chat", { method: "POST", body: "{}" })).status).toBe(400);
   expect((await post("Hi", new Blob(["<svg/>"], { type: "image/svg+xml" }))).status).toBe(400);

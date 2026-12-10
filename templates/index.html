@@ -139,8 +139,9 @@
                 <a href="/" class="btn btn-ghost btn-square btn-lg" aria-label="Back" @click.prevent="goBack()">
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="size-6"><path d="M15 18l-6-6 6-6"/></svg>
                 </a>
-                <h1 class="flex-1 text-xl font-semibold">Chat</h1>
-                <button type="button" x-show="messages.length" class="btn btn-ghost" :disabled="busy || sending" @click="newChat()">New chat</button>
+                <h1 class="text-xl font-semibold">Chat</h1>
+                <svg x-show="!connected" role="img" aria-label="Not connected" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="size-5 text-warning"><path d="m2 2 20 20M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07"/></svg>
+                <button type="button" x-show="messages.length" class="btn btn-ghost ms-auto" :disabled="busy || sending" @click="newChat()">New chat</button>
               </div>
             </header>
 

@@ -678,11 +678,16 @@ function weighInPage(route) {
   );
 }
 
+// The server pings the chat's stream every 5 seconds, so one that's quiet for longer has dropped.
+const QUIET_MS = 10_000;
+
 // The chat with Claude. The server keeps the conversation and goes on with a reply while the screen
 // is closed, so the screen follows the server's copy: all of it on connecting, then each change.
 // A reply can change the app's data, so the data loads again after each one.
 function chatPage() {
-  const events = new EventSource("/api/chat");
+  // The stream from the server, and the countdown to replacing it.
+  let events = null;
+  let quiet = 0;
   // The scrolling conversation, and whether it's scrolled to its end, where it stays as it grows or
   // the screen shrinks for the keyboard.
   let log = null;
@@ -695,6 +700,8 @@ function chatPage() {
   });
   return {
     loaded: false,
+    // Whether the stream has been heard from lately.
+    connected: true,
     messages: [],
     // Whether a reply is being written, what it's doing when it isn't writing, and why the last
     // one failed.
@@ -711,16 +718,7 @@ function chatPage() {
     problem: "",
 
     init() {
-      events.addEventListener("state", (event) => {
-        const wasBusy = this.busy;
-        this.follow(() => Object.assign(this, JSON.parse(event.data), { loaded: true }));
-        if (wasBusy && !this.busy) fetchData().then(replaceData, () => {});
-      });
-      events.addEventListener("text", (event) => {
-        this.follow(() => {
-          this.messages.at(-1).text += JSON.parse(event.data);
-        });
-      });
+      this.listen();
       log = this.$refs.log;
       log.addEventListener("scroll", () => {
         pinned = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
@@ -730,8 +728,40 @@ function chatPage() {
     },
     destroy() {
       events.close();
+      clearTimeout(quiet);
       resized.disconnect();
       for (const photo of this.photos) URL.revokeObjectURL(photo.url);
+    },
+    // Opens a stream from the server, and a new one whenever it goes quiet, since a dropped
+    // connection can go unnoticed. A new stream starts with the whole conversation.
+    listen() {
+      events?.close();
+      events = new EventSource("/api/chat");
+      const wait = () => {
+        clearTimeout(quiet);
+        quiet = setTimeout(() => {
+          this.connected = false;
+          this.listen();
+        }, QUIET_MS);
+      };
+      const on = (name, handle) =>
+        events.addEventListener(name, (event) => {
+          this.connected = true;
+          wait();
+          handle(event);
+        });
+      on("state", (event) => {
+        const wasBusy = this.busy;
+        this.follow(() => Object.assign(this, JSON.parse(event.data), { loaded: true }));
+        if (wasBusy && !this.busy) fetchData().then(replaceData, () => {});
+      });
+      on("text", (event) => {
+        this.follow(() => {
+          this.messages.at(-1).text += JSON.parse(event.data);
+        });
+      });
+      on("ping", () => {});
+      wait();
     },
     follow(change) {
       change();

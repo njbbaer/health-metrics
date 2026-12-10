@@ -75,6 +75,27 @@ test("a reply goes on while the chat is closed", async ({ page, agent }) => {
   await expect(messages(page)).toHaveText(["Find research", "Found it."]);
 });
 
+test("a quiet stream is replaced, and the new one has what it missed", async ({ page }) => {
+  // A held stream says nothing, like a dropped connection the browser hasn't noticed.
+  let hold = true;
+  await page.route("**/api/chat", (route) => {
+    if (!(hold && route.request().method() === "GET")) return route.continue();
+  });
+  await page.clock.install();
+  await go(page, "/chat");
+  await send(page, "Are you there?");
+  await expect(page.getByLabel("Message")).toHaveValue("");
+  await expect(messages(page)).toHaveCount(0);
+  const warning = page.getByRole("img", { name: "Not connected" });
+  await expect(warning).toBeHidden();
+  await page.clock.fastForward(10_000);
+  await expect(warning).toBeVisible();
+  hold = false;
+  await page.clock.fastForward(10_000);
+  await expect(messages(page)).toHaveText(["Are you there?", "You said: Are you there?"]);
+  await expect(warning).toBeHidden();
+});
+
 test("stopping a reply keeps what it wrote", async ({ page, agent }) => {
   agent.replies.push(async function* (_text, signal) {
     yield { type: "text", text: "Looking into it" };

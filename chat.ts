@@ -1,7 +1,7 @@
 // The chat's routes, and its conversation as the screen shows it. The screen follows the
 // conversation over server-sent events: a `state` event with all of it when the screen connects
-// and whenever more than a reply's text changes, and a `text` event with each bit of reply text as
-// it's written, which goes on the end of the last message.
+// and whenever more than a reply's text changes, a `text` event with each bit of reply text as
+// it's written, which goes on the end of the last message, and a `ping` every few seconds.
 
 import type { DatabaseSync } from "node:sqlite";
 import { Hono } from "hono";
@@ -11,8 +11,8 @@ import { z } from "zod";
 import { type Agent, type ChatMessage, PHOTO_TYPES, type UserMessage } from "./agent.ts";
 import { addChatPhoto, getChatPhoto } from "./db.ts";
 
-// Proxies close connections that are quiet for too long, after 100 seconds on Cloudflare.
-const KEEPALIVE_MS = 30_000;
+// How often the stream is pinged, so a screen can tell when it's dropped.
+const PING_MS = 5_000;
 
 const messageInput = z
   .object({
@@ -101,8 +101,8 @@ export function chat(agent: Agent, db: DatabaseSync) {
       stream.writeSSE({ event: "state", data: JSON.stringify(state) });
       screens.add(stream);
       while (!stream.aborted) {
-        await stream.sleep(KEEPALIVE_MS);
-        await stream.write(": keepalive\n\n");
+        await stream.sleep(PING_MS);
+        await stream.writeSSE({ event: "ping", data: "" });
       }
     }),
   );

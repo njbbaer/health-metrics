@@ -119,7 +119,7 @@
                       <svg x-show="!row.icon" class="size-6"><use :href="`#icon-${row.glyph}`"/></svg>
                     </div>
                     <!-- A row with pills gives its name the whole first line, and the pills and when it was last done share the next. -->
-                    <div class="list-col-grow flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+                    <div class="list-col-grow flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1.75">
                       <span class="text-lg" :class="row.pills.length ? 'basis-full' : 'flex-1'" x-text="row.name"></span>
                       <!-- The muscles the exercise works most, with the ones most in need of work highlighted. -->
                       <template x-for="pill in row.pills" :key="pill.name"><span class="badge" :class="pill.highlighted ? 'badge-primary' : 'badge-neutral'" x-text="pill.name"></span></template>

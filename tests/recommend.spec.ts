@@ -51,25 +51,34 @@ test("an exercise scores by the priorities of the muscles it works, per minute",
   expect(recommend.score(exercise(4, []))).toBeNull();
 });
 
-test("pills show the muscles worked at least 0.75, highlighting the five neediest shown", () => {
+test("pills show the muscles worked at least 0.75, highlighting those 1.5 times the median", () => {
   const db = {
-    // Muscle 7 needs work most but never shows as a pill, so it doesn't take a highlight.
-    muscles: [1, 2, 3, 4, 5, 6].map((id) => muscle(id)).concat(muscle(7, 2)),
+    // With nothing trained, priorities follow importance, and the median is M3's to M5's. M2 is
+    // above it but doesn't stand out. M6 stands out most but never shows as a pill.
+    muscles: [muscle(1, 2), muscle(2, 1.4), muscle(3), muscle(4), muscle(5), muscle(6, 4)],
     exercises: [
       exercise(1, [
         [1, 1],
         [2, 0.75],
-        [7, 0.5],
+        [6, 0.5],
       ]),
-      ...[3, 4, 5, 6].map((id) => exercise(id - 1, [[id, 1]])),
+      ...[3, 4, 5].map((id) => exercise(id - 1, [[id, 1]])),
     ],
-    // Muscle 6 has had the most work, so it's the one shown muscle left out.
-    entries: [entry(5, today, 4)],
+    entries: [] as ReturnType<typeof entry>[],
   };
-  const recommend = recommender(db, today);
-  expect(recommend.pills(db.exercises[0])).toEqual([
+  const [first, second] = db.exercises;
+  let recommend = recommender(db, today);
+  expect(recommend.pills(first)).toEqual([
     { name: "M1", highlighted: true },
-    { name: "M2", highlighted: true },
+    { name: "M2", highlighted: false },
   ]);
-  expect(recommend.pills(db.exercises[4])).toEqual([{ name: "M6", highlighted: false }]);
+  expect(recommend.pills(second)).toEqual([{ name: "M3", highlighted: false }]);
+
+  // Once M1 is trained, nothing stands out.
+  db.entries.push(entry(1, today, 4));
+  recommend = recommender(db, today);
+  expect(recommend.pills(first)).toEqual([
+    { name: "M1", highlighted: false },
+    { name: "M2", highlighted: false },
+  ]);
 });

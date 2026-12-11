@@ -10,8 +10,9 @@ const FADE_DAYS = 7;
 // Fits the diminishing returns to the square-root curve of muscle growth against weekly sets in
 // Pelland et al. 2025, over 0 to 20 sets.
 const K = 2;
-// How many of the muscles with the highest priority are highlighted.
-const HIGHLIGHTED = 5;
+// A muscle is highlighted when its priority is at least this many times the median of the muscles
+// that show as pills.
+const STANDOUT = 1.5;
 // The least a muscle can be worked and still show as a pill.
 const PILL_FRACTION = 0.75;
 
@@ -35,18 +36,12 @@ export function recommender(db, today) {
   const doneToday = new Set(db.entries.filter((e) => e.day === today).map((e) => e.exerciseId));
   const names = new Map(db.muscles.map((m) => [m.id, m.name]));
   const isPill = (m) => m.fraction >= PILL_FRACTION;
-  // Only muscles that show as a pill somewhere can be highlighted. Ties go to the muscle listed
-  // first.
-  const shown = new Set(
-    db.exercises.flatMap((e) => e.muscles.filter(isPill).map((m) => m.muscleId)),
-  );
-  const highlighted = new Set(
-    [...priority]
-      .filter(([id]) => shown.has(id))
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, HIGHLIGHTED)
-      .map(([id]) => id),
-  );
+  // Only muscles that show as a pill somewhere can be highlighted.
+  const shown = [
+    ...new Set(db.exercises.flatMap((e) => e.muscles.filter(isPill).map((m) => m.muscleId))),
+  ];
+  const cutoff = STANDOUT * median(shown.map((id) => priority.get(id)));
+  const highlighted = new Set(shown.filter((id) => priority.get(id) >= cutoff));
   return {
     /** How much a minute of the exercise would help, or null when it has no muscles or was
      * already done today. */
@@ -65,4 +60,10 @@ export function recommender(db, today) {
         .map((m) => ({ name: names.get(m.muscleId), highlighted: highlighted.has(m.muscleId) }));
     },
   };
+}
+
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }

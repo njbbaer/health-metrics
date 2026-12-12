@@ -8,7 +8,9 @@ import {
   dayLabel,
   daysAgo,
   fetchData,
+  fmtDuration,
   getData,
+  intervalLengths,
   isoDay,
   lastBefore,
   loadData,
@@ -564,12 +566,10 @@ function exercisePage(route) {
   );
 }
 
-const MINUTES = { key: "minutes", label: "minutes", step: 1 };
-
 const INTERVAL_FIELDS = {
   stairstepper: [{ key: "level", label: "level", step: 1, whole: true, min: 1, max: 25 }],
   treadmill: [
-    { key: "speed", label: "mph", step: 0.1 },
+    { key: "speed", label: "mph", step: 1 },
     { key: "incline", label: "incline %", step: 0.5 },
   ],
 };
@@ -584,68 +584,70 @@ function toSeconds(minutes) {
   return Math.round(num(minutes) * 60);
 }
 
-// An interval as the form edits it, with its start in minutes.
-function intervalRow({ start, level, speed, incline }) {
-  return keyed({ minute: toMinutes(start), level, speed, incline });
-}
-
 function cardioPage(route) {
   const db = getData();
   const record = route.id ? db.cardio.find((c) => c.id === route.id) : null;
   const machine = record ? record.machine : route.query.machine;
 
   return formBase(
-    { record, collection: "cardio", path: "/cardio", keep: ["form", "rows"] },
+    { record, collection: "cardio", path: "/cardio", keep: ["rows"] },
     {
       title: MACHINES[machine],
       glyph: machine,
-      durationField: MINUTES,
       fields: INTERVAL_FIELDS[machine],
-      form: {},
       rows: [],
       history() {
         return db.cardio.filter((c) => c.machine === machine);
       },
       parts: cardioParts,
+      // Each row is an interval, with how many minutes it ran.
       fill() {
-        this.form = { minutes: record ? toMinutes(record.duration) : null };
+        const lengths = record ? intervalLengths(record) : [];
         this.rows = record
-          ? record.intervals.map(intervalRow)
-          : [intervalRow({ start: 0, level: null, speed: null, incline: null })];
+          ? record.intervals.map(({ level, speed, incline }, i) =>
+              keyed({ minutes: toMinutes(lengths[i]), level, speed, incline }),
+            )
+          : [keyed({ minutes: null, level: null, speed: null, incline: null })];
       },
       values() {
         const stairs = machine === "stairstepper";
-        return {
-          machine,
-          day: this.day,
-          duration: toSeconds(this.form.minutes),
-          intervals: this.rows.map((row) => ({
-            start: toSeconds(row.minute),
+        let start = 0;
+        const intervals = this.rows.map((row) => {
+          const interval = {
+            start,
             level: stairs ? num(row.level) : null,
             speed: stairs ? null : num(row.speed),
             incline: stairs ? null : num(row.incline),
-          })),
-          notes: this.notes,
-        };
+          };
+          start += toSeconds(row.minutes);
+          return interval;
+        });
+        return { machine, day: this.day, duration: start, intervals, notes: this.notes };
       },
-      // A new interval keeps the settings of the one before it, and its start is typed in.
+      get started() {
+        return this.rows.some((row) => num(row.minutes) !== null);
+      },
+      get duration() {
+        return fmtDuration(this.started ? this.values().duration : null);
+      },
+      // When each interval ends, up to the first one without a length.
+      get ends() {
+        const ends = [];
+        let end = 0;
+        for (const row of this.rows) {
+          if (num(row.minutes) === null) break;
+          end += toSeconds(row.minutes);
+          ends.push(fmtDuration(end));
+        }
+        return ends;
+      },
+      // A new interval keeps the settings of the one before it, and its length is typed in.
       addInterval() {
-        this.rows.push(keyed({ ...this.rows.at(-1), minute: null }));
+        this.rows.push(keyed({ ...this.rows.at(-1), minutes: null }));
         this.touch();
         this.$nextTick(() =>
-          [...this.$refs.intervals.querySelectorAll("[data-start]")].at(-1).focus(),
+          [...this.$refs.intervals.querySelectorAll("[data-length]")].at(-1).focus(),
         );
-      },
-      // Why an interval's start is invalid, or "" when it's fine. Starts are compared in whole
-      // seconds, as they're saved. The first interval always starts at 0.
-      startProblem(i) {
-        if (num(this.rows[i].minute) === null) return "";
-        const start = toSeconds(this.rows[i].minute);
-        if (start <= toSeconds(this.rows[i - 1].minute)) return "Start after the interval above.";
-        if (num(this.form.minutes) !== null && start >= toSeconds(this.form.minutes)) {
-          return "Start before the session ends.";
-        }
-        return "";
       },
     },
   );

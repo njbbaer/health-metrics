@@ -58,11 +58,14 @@ function fmtNum(n) {
   return num(n) === null ? "—" : Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
 }
 
-function fmtDuration(sec) {
+// Like a stopwatch: m:ss, or h:mm:ss from an hour on.
+export function fmtDuration(sec) {
   if (num(sec) === null) return "—";
-  const m = Math.floor(sec / 60);
+  const pad = (n) => String(n).padStart(2, "0");
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor(sec / 60) % 60;
   const s = Math.round(sec % 60);
-  return `${m}:${String(s).padStart(2, "0")}`;
+  return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
 }
 
 // Added weight shows its sign; negative is assist from an assisted machine.
@@ -88,7 +91,7 @@ const STEPS_PER_MINUTE = [
 ];
 
 // How many seconds each interval ran: until the next one starts, or the last until the end.
-function intervalLengths(c) {
+export function intervalLengths(c) {
   return c.intervals.map(
     (interval, i) => (c.intervals[i + 1]?.start ?? c.duration) - interval.start,
   );

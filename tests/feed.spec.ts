@@ -63,16 +63,19 @@ test("numbers show thousands separators and up to two decimals", async ({ page }
 
 test("treadmill distance comes from its intervals", async ({ page }) => {
   await go(page, "/cardio/1");
+  await page.getByLabel("Interval 1 minutes").fill("10");
   await page.getByRole("button", { name: "+ Add interval" }).click();
-  await page.getByLabel("Interval 2 start").fill("10");
-  await page.getByRole("button", { name: "+", exact: true }).nth(1).click();
+  await page.getByLabel("Interval 2 minutes").fill("10");
+  const mph = page.getByLabel("Interval 2 mph");
+  await mph.locator("..").getByRole("button", { name: "+" }).click();
+  await expect(mph).toHaveValue("4.3");
   await page.getByRole("button", { name: "Save" }).click();
   await arrive(page, "/");
   const day = page.locator("main section", {
     has: page.getByText(dayHeading(-9), { exact: true }),
   });
-  // 10 minutes at 3.3 mph and 10 at 3.4.
-  await expect(day.getByText("1.12 mi")).toBeVisible();
+  // 10 minutes at 3.3 mph and 10 at 4.3.
+  await expect(day.getByText("1.27 mi")).toBeVisible();
 });
 
 test("days outside this year show the year", async ({ page }) => {

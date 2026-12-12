@@ -25,7 +25,7 @@ export async function fillFirstSet(page: Page) {
 
 /** Fills in a new stairstepper session: 10 minutes at level 8. */
 export async function fillStairstepper(page: Page) {
-  await page.getByLabel("minutes", { exact: true }).fill("10");
+  await page.getByLabel("Interval 1 minutes").fill("10");
   await page.getByLabel("Interval 1 level").fill("8");
 }
 

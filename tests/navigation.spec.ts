@@ -132,10 +132,10 @@ test("unsaved edits survive a detour", async ({ page }) => {
 test("unsaved edits survive a reload", async ({ page }) => {
   await go(page, "/cardio/new?machine=stairstepper");
   await page.getByRole("button", { name: "+ Add interval" }).click();
-  await page.getByLabel("Interval 2 start").fill("20");
+  await page.getByLabel("Interval 2 minutes").fill("20");
   await page.reload();
   await ready(page);
-  await expect(page.getByLabel("Interval 2 start")).toHaveValue("20");
+  await expect(page.getByLabel("Interval 2 minutes")).toHaveValue("20");
 });
 
 test("a saved form starts fresh when revisited", async ({ page }) => {

@@ -6,51 +6,66 @@ test("new cardio and weigh-in forms start empty", async ({ page }) => {
   await go(page, "/weigh-ins/new");
   await expect(page.getByLabel("Weight")).toHaveValue("");
   await go(page, "/cardio/new?machine=stairstepper");
-  await expect(page.getByLabel("minutes", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("Duration")).toHaveText("—");
+  await expect(page.getByLabel("Interval 1 minutes")).toHaveValue("");
   await expect(page.getByLabel("Interval 1 level")).toHaveValue("");
-  await expect(page.getByLabel("Interval 2 start")).toHaveCount(0);
+  await expect(page.getByLabel("Interval 2 minutes")).toHaveCount(0);
 });
 
 test("a treadmill interval fits on one row", async ({ page }) => {
   await go(page, "/cardio/1");
   await page.getByRole("button", { name: "+ Add interval" }).click();
-  const start = await box(page.getByLabel("Interval 2 start"));
+  const length = await box(page.getByLabel("Interval 2 minutes"));
   const incline = await box(page.getByLabel("Interval 2 incline %"));
-  const remove = await box(page.getByRole("button", { name: "Remove interval" }));
-  expect(Math.abs(start.y - incline.y)).toBeLessThan(2);
+  const remove = await box(page.getByRole("button", { name: "Remove interval" }).last());
+  expect(Math.abs(length.y - incline.y)).toBeLessThan(2);
   expect(remove.x + remove.width).toBeLessThanOrEqual(412 - 16);
 });
 
-test("interval starts go in order, before the session ends", async ({ page }) => {
+test("interval lengths add up to the session, showing where each ends", async ({ page }) => {
   await go(page, "/cardio/3");
+  await expect(page.getByLabel("Interval 2 minutes")).toHaveValue("15");
   await page.getByRole("button", { name: "+ Add interval" }).click();
-  const start = page.getByLabel("Interval 3 start");
-  await expect(start).toBeFocused();
-  for (const minute of ["10", "25", "24.999"]) {
-    await start.fill(minute);
-    await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.locator("main input:user-invalid")).toHaveCount(1);
-    await expect(start).toHaveJSProperty("validity.valid", false);
-  }
-  await start.fill("20");
+  const length = page.getByLabel("Interval 3 minutes");
+  await expect(length).toBeFocused();
+  await length.fill("0");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator("main input:user-invalid")).toHaveCount(1);
+  await length.fill("5");
+  await expect(page.getByText("→ 10:00")).toBeVisible();
+  await expect(page.getByText("→ 25:00")).toBeVisible();
+  await expect(page.getByText("→ 30:00")).toBeVisible();
+  await expect(page.getByLabel("Duration")).toHaveText("30:00");
   await page.getByRole("button", { name: "+", exact: true }).last().click();
   await page.getByRole("button", { name: "Save" }).click();
   await arrive(page, "/");
-  // 10 minutes at level 8, 10 at level 10, and 5 at level 11.
-  await expect(page.locator("main section").nth(1).getByText("1,860 steps")).toBeVisible();
+  // 10 minutes at level 8, 15 at level 10, and 5 at level 11.
+  await expect(page.locator("main section").nth(1).getByText("2,250 steps")).toBeVisible();
 });
 
-test("times show in minutes to two decimals and come back unchanged", async ({ page, db }) => {
+test("any interval can be removed while another is left", async ({ page }) => {
+  await go(page, "/cardio/3");
+  await page.getByRole("button", { name: "Remove interval" }).first().click();
+  await page.getByRole("button", { name: "Tap again to remove" }).click();
+  await expect(page.getByLabel("Interval 1 level")).toHaveValue("10");
+  await expect(page.getByLabel("Duration")).toHaveText("15:00");
+  await expect(page.getByRole("button", { name: "Remove interval" })).toHaveCount(0);
+});
+
+test("lengths show in minutes to two decimals and times like a stopwatch", async ({ page, db }) => {
   const level = (start: number, level: number) => ({ start, level, speed: null, incline: null });
   const { id } = createCardio(db, {
     machine: "stairstepper",
     day: isoDay(-1),
-    duration: 1234,
+    duration: 3934,
     intervals: [level(0, 8), level(100, 9)],
     notes: "",
   });
   await go(page, `/cardio/${id}`);
-  await expect(page.getByLabel("minutes", { exact: true })).toHaveValue("20.57");
-  await expect(page.getByLabel("Interval 2 start")).toHaveValue("1.67");
+  await expect(page.getByLabel("Duration")).toHaveText("1:05:34");
+  await expect(page.getByLabel("Interval 1 minutes")).toHaveValue("1.67");
+  await expect(page.getByLabel("Interval 2 minutes")).toHaveValue("63.9");
+  await expect(page.getByText("→ 1:40")).toBeVisible();
+  await expect(page.getByText("→ 1:05:34")).toBeVisible();
   await expect(page.getByRole("button", { name: "Save" })).toBeHidden();
 });

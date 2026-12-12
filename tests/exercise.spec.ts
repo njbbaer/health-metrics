@@ -20,6 +20,16 @@ test("tapping a number selects it", async ({ page }) => {
   await expect(reps).toHaveValue("8");
 });
 
+test("tapping −/+ keeps the number being typed focused", async ({ page }) => {
+  await go(page, "/entries/10");
+  const weight = page.getByLabel("Set 1 lb", { exact: true });
+  const reps = page.getByLabel("Set 1 reps", { exact: true });
+  await reps.tap();
+  await weight.locator("..").getByRole("button", { name: "+" }).tap();
+  await expect(weight).toHaveValue("155");
+  await expect(reps).toBeFocused();
+});
+
 test("invalid values block save", async ({ page }) => {
   await go(page, "/entries/new?exercise=1");
   await page.getByLabel("Set 1 reps", { exact: true }).click();

@@ -218,6 +218,7 @@ test("the data load returns every record", async () => {
     entries: [{ id: 1, exerciseId: exercise.id, day, notes: "", sets: [set(30, 10)], createdAt }],
     cardio: [],
     weighIns: [{ id: 1, day, weight: 182.4, notes: "", createdAt }],
+    weightTargets: [],
     dayNotes: {},
   });
 });

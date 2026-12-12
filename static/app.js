@@ -9,6 +9,7 @@ import {
   daysAgo,
   fetchData,
   fmtDuration,
+  fmtSigned,
   getData,
   intervalLengths,
   isoDay,
@@ -21,6 +22,7 @@ import {
   replaceData,
   sameData,
   setParts,
+  trendParts,
   weighInParts,
 } from "./data.js";
 import { recommender } from "./recommend.js";
@@ -36,6 +38,7 @@ import {
   returnToFeed,
   saveScroll,
 } from "./router.js";
+import { trend } from "./trend.js";
 
 // How each kind of image is shrunk before it's uploaded. Icons are only shown small. Claude
 // scales a 4:3 photo down to 2212 px on its long side, so a photo needs no more.
@@ -670,6 +673,16 @@ function weighInPage(route) {
         return db.weighIns;
       },
       parts: weighInParts,
+      // The trend as of the form's day from the saved weigh-ins, so it holds still while a weight
+      // is typed. Null without enough weigh-ins.
+      get trendPills() {
+        const t = trend(db.weighIns, db.weightTargets, this.day);
+        return t && trendParts(t);
+      },
+      get trendLabel() {
+        const target = db.weightTargets.findLast((t) => t.day <= this.day);
+        return target ? `Trend · target ${fmtSigned(target.rate)} lb/wk` : "Trend";
+      },
       fill() {
         this.form = { weight: record?.weight ?? null };
       },

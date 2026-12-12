@@ -100,3 +100,5 @@ type Logged = { id: number; createdAt: string };
 export type Entry = EntryInput & Logged;
 export type Cardio = CardioInput & Logged;
 export type WeighIn = WeighInInput & Logged;
+// The rate of weight change aimed for, in lb a week, from `day` until the next target's.
+export type WeightTarget = { day: string; rate: number };

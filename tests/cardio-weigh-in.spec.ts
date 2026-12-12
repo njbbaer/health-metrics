@@ -69,3 +69,24 @@ test("lengths show in minutes to two decimals and times like a stopwatch", async
   await expect(page.getByText("→ 1:05:34")).toBeVisible();
   await expect(page.getByRole("button", { name: "Save" })).toBeHidden();
 });
+
+test("a weigh-in shows the weight trend and target as of its day", async ({ page, db }) => {
+  db.prepare("INSERT INTO weight_targets (day, rate_lb_per_week) VALUES (?, 0), (?, -0.5)").run(
+    isoDay(-9),
+    isoDay(-3),
+  );
+  const trend = page.getByRole("region", { name: "Trend" });
+  const rate = trend.getByText(/^[−+]?[\d.]+ ± [\d.]+ lb\/wk$/);
+  const tooFew = trend.getByText("Not enough weigh-ins yet");
+  await go(page, "/weigh-ins/new");
+  await expect(trend).toContainText("Trend · target −0.5 lb/wk");
+  await expect(trend.getByText(/^[\d.]+ lb$/)).toBeVisible();
+  await expect(rate).toBeVisible();
+  await expect(tooFew).toBeHidden();
+
+  // The seed's second weigh-in is a week ago, with only one before it.
+  await go(page, "/weigh-ins/2");
+  await expect(trend).toContainText("Trend · target 0 lb/wk");
+  await expect(tooFew).toBeVisible();
+  await expect(rate).toBeHidden();
+});

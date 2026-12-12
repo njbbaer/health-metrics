@@ -58,6 +58,11 @@ function fmtNum(n) {
   return num(n) === null ? "—" : Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
 }
 
+// A number with its sign, written with a true minus.
+export function fmtSigned(n) {
+  return `${n > 0 ? "+" : n < 0 ? "−" : ""}${fmtNum(Math.abs(n))}`;
+}
+
 // Like a stopwatch: m:ss, or h:mm:ss from an hour on.
 export function fmtDuration(sec) {
   if (num(sec) === null) return "—";
@@ -71,7 +76,7 @@ export function fmtDuration(sec) {
 // Added weight shows its sign; negative is assist from an assisted machine.
 function fmtSet(set, kind) {
   const w = num(set.weight);
-  const added = w ? (w > 0 ? `+${fmtNum(w)}` : `−${fmtNum(-w)}`) : "";
+  const added = w ? fmtSigned(w) : "";
   if (kind === "timed")
     return added ? `${added} ${fmtDuration(set.duration)}` : fmtDuration(set.duration);
   if (kind === "bodyweight") return `${added || "BW"}×${fmtNum(set.reps)}`;
@@ -112,6 +117,14 @@ export function cardioParts(c) {
 
 export function weighInParts(w) {
   return [`${fmtNum(w.weight)} lb`];
+}
+
+// A weight trend as pills: the true weight, and its rate with the margin the true rate is 95%
+// likely to be within, all to a tenth.
+export function trendParts(t) {
+  const tenth = (n) => Math.round(n * 10) / 10;
+  const margin = fmtNum(tenth(1.96 * t.rateSd));
+  return [`${fmtNum(tenth(t.weight))} lb`, `${fmtSigned(tenth(t.rate))} ± ${margin} lb/wk`];
 }
 
 export function dayLabel(day) {

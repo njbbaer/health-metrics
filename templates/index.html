@@ -271,6 +271,16 @@
                 <div class="mt-2 text-lg text-base-content/75">None</div>
               </section>
 
+              <template x-if="r.name === 'weighIn'">
+                <section aria-label="Trend" class="rounded-box bg-base-200 px-4 py-3">
+                  <div class="text-xs uppercase tracking-wide text-base-content/75" x-text="trendLabel"></div>
+                  <div x-show="trendPills" class="mt-2 flex flex-wrap gap-1.5 tabular-nums">
+                    <template x-for="part in trendPills ?? []"><span class="badge badge-lg badge-neutral" x-text="part"></span></template>
+                  </div>
+                  <div x-show="!trendPills" class="mt-2 text-lg text-base-content/75">Not enough weigh-ins yet</div>
+                </section>
+              </template>
+
               <template x-if="r.name === 'entry'">
                 <div>
                   <div class="mb-1 flex gap-2 text-center text-xs uppercase tracking-wide text-base-content/75">

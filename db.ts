@@ -13,6 +13,7 @@ import type {
   Muscle,
   WeighIn,
   WeighInInput,
+  WeightTarget,
 } from "./schemas.ts";
 
 const MIGRATIONS = new URL("migrations/", import.meta.url);
@@ -24,6 +25,7 @@ export type Data = {
   entries: Entry[];
   cardio: Cardio[];
   weighIns: WeighIn[];
+  weightTargets: WeightTarget[];
   dayNotes: Record<string, string>;
 };
 
@@ -122,6 +124,9 @@ export function loadData(db: DatabaseSync): Data {
     entries: db.prepare(`${ENTRY} ORDER BY day, id`).all().map(toEntry),
     cardio: db.prepare(`${CARDIO} ORDER BY day, id`).all().map(toCardio),
     weighIns: db.prepare(`${WEIGH_IN} ORDER BY day, id`).all() as WeighIn[],
+    weightTargets: db
+      .prepare("SELECT day, rate_lb_per_week AS rate FROM weight_targets ORDER BY day")
+      .all() as WeightTarget[],
     dayNotes: Object.fromEntries(dayNotes.map(({ day, notes }) => [day, notes])),
   };
 }

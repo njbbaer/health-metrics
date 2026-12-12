@@ -33,7 +33,7 @@ test("migrations run once, and a reopened database keeps its data", () => {
     db.close();
 
     const reopened = openDb(path);
-    expect(reopened.prepare("PRAGMA user_version").get()).toEqual({ user_version: 5 });
+    expect(reopened.prepare("PRAGMA user_version").get()).toEqual({ user_version: 6 });
     expect(loadData(reopened).exercises.map((e) => e.name)).toEqual(["Bicep Curl"]);
     reopened.close();
   } finally {
@@ -211,6 +211,19 @@ test("weigh-ins are created, updated, and deleted", () => {
   });
   expect(deleteWeighIn(db, weighIn.id)).toBe(true);
   expect(loadData(db).weighIns).toEqual([]);
+});
+
+test("weight targets load in day order, with one per day", () => {
+  const db = openDb(":memory:");
+  db.exec(`INSERT INTO weight_targets (day, rate_lb_per_week)
+    VALUES ('2026-12-12', -0.5), ('2026-11-27', 0)`);
+  expect(loadData(db).weightTargets).toEqual([
+    { day: "2026-11-27", rate: 0 },
+    { day: "2026-12-12", rate: -0.5 },
+  ]);
+  expect(() =>
+    db.exec("INSERT INTO weight_targets (day, rate_lb_per_week) VALUES ('2026-12-12', -0.75)"),
+  ).toThrow(/UNIQUE constraint/);
 });
 
 test("a day note is set, changed, and removed when empty", () => {

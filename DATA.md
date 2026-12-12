@@ -12,6 +12,10 @@
 
 Steps and distance aren't stored. `static/data.js` works them out from the intervals: distance from the treadmill's speed, and steps from the stairstepper's step rate at each level.
 
+## Weight Targets
+
+A row in `weight_targets` is the rate of weight change aimed for, in lb a week and negative for losing, from its day until the next row's. Change the target by adding a row for the day the change starts. Keep the old rows, since the weight trend uses them.
+
 ## Photos
 
 A photo in `exercise_images` shows an exercise's machine, for identifying it. The app caches an image by its `created_at`, so a replaced image needs a new one.

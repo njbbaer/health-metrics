@@ -242,8 +242,8 @@
               </div>
             </header>
 
-            <main class="mx-auto max-w-md min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-6">
-              <form id="record-form" class="space-y-4" @submit.prevent="save()">
+            <main class="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-contain">
+              <form id="record-form" class="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-4 pt-2 pb-6 short:flex-none short:pb-4" @submit.prevent="save()">
               <template x-if="r.name === 'entry'">
                 <ul x-show="tips.length" aria-label="Tips" class="space-y-2">
                   <template x-for="tip in tips" :key="tip.id">
@@ -360,18 +360,20 @@
                 <button type="button" class="btn btn-block" :class="armed === 'delete' ? 'btn-error' : 'btn-ghost text-error'" @click="remove()" x-text="armed === 'delete' ? 'Tap again to delete' : 'Delete entry'"></button>
               </div>
               </form>
-            </main>
 
-            <!-- The bar also shows a failed delete's error, on an entry with nothing to save. -->
-            <div x-show="hasChanges || error" class="shrink-0 border-t border-base-300 bg-base-200 py-3">
-              <div class="mx-auto grid max-w-md gap-3 px-4">
-                <div x-show="error" role="alert" class="alert alert-error py-2"><span x-text="error"></span></div>
-                <button x-show="hasChanges" type="submit" form="record-form" class="btn btn-primary btn-block h-16 text-lg" :class="armed === 'leave' && 'animate-flash'" :disabled="saving || !canSave">
-                  <span x-show="saving" class="loading loading-spinner"></span>
-                  Save
-                </button>
+              <!-- The bar stays at the bottom of the screen, except on a short one, where it would sit
+                   on top of the keyboard. There it's just the end of the form. It also shows a failed
+                   delete's error, on an entry with nothing to save. -->
+              <div x-show="hasChanges || error" class="sticky bottom-0 border-t border-base-300 bg-base-200 py-3 short:static short:border-0 short:bg-transparent short:pt-0 short:pb-6">
+                <div class="mx-auto grid max-w-md gap-3 px-4">
+                  <div x-show="error" role="alert" class="alert alert-error py-2"><span x-text="error"></span></div>
+                  <button x-show="hasChanges" type="submit" form="record-form" class="btn btn-primary btn-block h-16 text-lg" :class="armed === 'leave' && 'animate-flash'" :disabled="saving || !canSave">
+                    <span x-show="saving" class="loading loading-spinner"></span>
+                    Save
+                  </button>
+                </div>
               </div>
-            </div>
+            </main>
 
             <template x-if="r.name === 'entry'">
               <dialog x-ref="editDialog" aria-label="Edit exercise" class="modal modal-bottom sm:modal-middle sm:items-start sm:pt-20 outline-none" tabindex="-1">

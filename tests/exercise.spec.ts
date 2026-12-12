@@ -30,6 +30,18 @@ test("tapping −/+ keeps the number being typed focused", async ({ page }) => {
   await expect(reps).toBeFocused();
 });
 
+test("Save is a bar at the bottom, or the end of the form on a short screen", async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 500 });
+  await go(page, "/entries/10");
+  await page.getByLabel("Set 1 reps", { exact: true }).fill("11");
+  const save = page.getByRole("button", { name: "Save" });
+  const end = await box(page.getByRole("button", { name: "Delete entry" }));
+  expect((await box(save)).y - (end.y + end.height)).toBeCloseTo(16, 0);
+  await page.setViewportSize({ width: 412, height: 915 });
+  const bar = await box(save);
+  expect(bar.y + bar.height).toBeCloseTo(915 - 12, 0);
+});
+
 test("invalid values block save", async ({ page }) => {
   await go(page, "/entries/new?exercise=1");
   await page.getByLabel("Set 1 reps", { exact: true }).click();

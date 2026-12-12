@@ -6,6 +6,9 @@
   logs: false;
 }
 
+/* A screen as short as a phone's with its keyboard open. */
+@custom-variant short (@media (max-height: 650px));
+
 @theme {
   --animate-flash: flash 0.3s ease-in-out 2;
 

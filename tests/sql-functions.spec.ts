@@ -68,7 +68,7 @@ test("recommendations gives the add screen's, as of its day, and unpacks into ro
   expect(names).toEqual([{ name: "Cable row" }, { name: "Dumbbell curl" }]);
 });
 
-test("cardio_totals gives every session's steps or miles, worked out from its intervals", () => {
+test("cardio_totals gives every session's steps or miles and calories, from its intervals", () => {
   const db = openDb(":memory:");
   const level = (start: number, level: number) => ({ start, level, speed: null, incline: null });
   // 10 minutes at level 8 and 15 at level 10, at 66 and 78 steps a minute.
@@ -86,6 +86,7 @@ test("cardio_totals gives every session's steps or miles, worked out from its in
     intervals: [{ start: 0, level: null, speed: 6, incline: 1 }],
     notes: "",
   });
+  createWeighIn(db, { day: "2026-12-06", weight: 200, notes: "" });
   const sessions = JSON.parse(value(db, "SELECT cardio_totals()") as string);
   expect(sessions).toEqual([
     {
@@ -94,8 +95,16 @@ test("cardio_totals gives every session's steps or miles, worked out from its in
       machine: "stairstepper",
       duration: 1500,
       steps: expect.any(Number),
+      calories: expect.any(Number),
     },
-    { id: 2, day: "2026-12-08", machine: "treadmill", duration: 1800, miles: expect.any(Number) },
+    {
+      id: 2,
+      day: "2026-12-08",
+      machine: "treadmill",
+      duration: 1800,
+      miles: expect.any(Number),
+      calories: expect.any(Number),
+    },
   ]);
   expect(sessions[0].steps).toBeCloseTo(1830);
   expect(sessions[1].miles).toBeCloseTo(3);

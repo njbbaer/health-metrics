@@ -100,7 +100,7 @@ function feedDays(db) {
       href: `/cardio/${c.id}`,
       glyph: c.machine,
       title: MACHINES[c.machine],
-      parts: cardioParts(c),
+      parts: cardioParts(c, db.weighIns),
       note: c.notes,
     });
   }
@@ -594,7 +594,7 @@ function cardioPage(route) {
       history() {
         return db.cardio.filter((c) => c.machine === machine);
       },
-      parts: cardioParts,
+      parts: (c) => cardioParts(c, db.weighIns),
       // Each row is an interval, with how many minutes it ran.
       fill() {
         const lengths = record ? intervalLengths(record) : [];

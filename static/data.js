@@ -3,7 +3,7 @@
 
 import Alpine from "./alpine.js";
 import { request } from "./api.js";
-import { cardioTotal } from "./cardio.js";
+import { cardioTotals } from "./cardio.js";
 import { MARGIN } from "./trend.js";
 
 export function isoDay(offset = 0) {
@@ -90,11 +90,12 @@ export function setParts(sets, kind) {
 
 export const MACHINES = { treadmill: "Treadmill", stairstepper: "Stairstepper" };
 
-// The session's minutes and its total, steps or miles.
-export function cardioParts(c) {
-  const { steps, miles } = cardioTotal(c);
+// The session's minutes, its steps or miles, and its excess calories when there's a weigh-in.
+export function cardioParts(c, weighIns) {
+  const { steps, miles, calories } = cardioTotals(c, weighIns);
   const total = steps === undefined ? `${fmtNum(miles)} mi` : `${fmtNum(Math.round(steps))} steps`;
-  return [fmtDuration(c.duration), total];
+  const parts = [fmtDuration(c.duration), total];
+  return calories === null ? parts : [...parts, `${fmtNum(Math.round(calories))} cal`];
 }
 
 export function weighInParts(w) {

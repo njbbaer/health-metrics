@@ -2,7 +2,7 @@
 // as the screens do, then the query's arguments, and returns a value or an object, given as JSON.
 
 import type { SQLOutputValue } from "node:sqlite";
-import { cardioTotal } from "../static/cardio.js";
+import { cardioTotals } from "../static/cardio.js";
 import { recommendations } from "../static/recommend.js";
 import { MARGIN, trend } from "../static/trend.js";
 import type { Data } from "./db.ts";
@@ -46,14 +46,14 @@ export const SQL_FUNCTIONS: SqlFunction[] = [
     name: "cardio_totals",
     args: [],
     description:
-      "Every cardio session with the totals the app works out from its intervals, which aren't stored: `id`, `day`, `machine`, `duration` in seconds, and `steps` on the stairstepper or `miles` on the treadmill. Get rows with json_each, like `SELECT s.value->>'steps' FROM json_each(cardio_totals()) AS s WHERE s.value->>'day' >= '2026-12-07'`.",
+      "Every cardio session with the totals the app works out from its intervals, which aren't stored: `id`, `day`, `machine`, `duration` in seconds, `steps` on the stairstepper or `miles` on the treadmill, and `calories`, excess ones above resting, at the weight of the nearest weigh-in. Get rows with json_each, like `SELECT s.value->>'steps' FROM json_each(cardio_totals()) AS s WHERE s.value->>'day' >= '2026-12-07'`.",
     call(data) {
       return data.cardio.map((c) => ({
         id: c.id,
         day: c.day,
         machine: c.machine,
         duration: c.duration,
-        ...cardioTotal(c),
+        ...cardioTotals(c, data.weighIns),
       }));
     },
   },

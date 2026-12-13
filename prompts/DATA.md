@@ -10,7 +10,7 @@
 
 ## Cardio
 
-Steps and distance aren't stored. `static/cardio.js` works them out from the intervals: distance from the treadmill's speed, and steps from the stairstepper's step rate at each level.
+Steps, distance, and calories aren't stored. `static/cardio.js` works them out from the intervals: distance from the treadmill's speed, steps from the stairstepper's step rate at each level, and excess calories, above resting, from the work at the weight of the nearest weigh-in.
 
 ## Weight Targets
 

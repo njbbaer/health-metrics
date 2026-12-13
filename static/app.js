@@ -25,7 +25,7 @@ import {
   trendParts,
   weighInParts,
 } from "./data.js";
-import { recommender } from "./recommend.js";
+import { recommendations } from "./recommend.js";
 import {
   FEED,
   goBack,
@@ -181,15 +181,15 @@ function byRecency(a, b) {
 function addPage() {
   const db = getData();
   const entriesByExercise = Map.groupBy(db.entries, (e) => e.exerciseId);
-  const recommend = recommender(db, isoDay(0));
+  const recommended = new Map(recommendations(db, isoDay(0)).exercises.map((r) => [r.id, r]));
   const exercises = db.exercises.map((ex) => ({
     key: `e${ex.id}`,
     name: ex.name,
     href: `/entries/new?exercise=${ex.id}`,
     icon: ex.icon,
     glyph: "dumbbell",
-    score: recommend.score(ex),
-    pills: recommend.pills(ex),
+    score: recommended.get(ex.id).score,
+    pills: recommended.get(ex.id).pills,
     ...recency(newest(entriesByExercise.get(ex.id) ?? [])),
   }));
   // Cardio and weigh-ins have a row of their own at the top, in fixed places.

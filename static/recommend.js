@@ -16,25 +16,17 @@ const STANDOUT = 1.5;
 // The least a muscle can be worked and still show as a pill.
 const PILL_FRACTION = 0.75;
 
-/** Each muscle's priority, by its id. */
-export function priorities(db, today) {
-  const exercises = new Map(db.exercises.map((e) => [e.id, e]));
-  const recent = new Map(db.muscles.map((m) => [m.id, 0]));
-  for (const entry of db.entries) {
-    const age = Math.max(0, (Date.parse(today) - Date.parse(entry.day)) / 86_400_000);
-    const sets = entry.sets.length * Math.exp(-age / FADE_DAYS);
-    for (const { muscleId, fraction } of exercises.get(entry.exerciseId).muscles) {
-      recent.set(muscleId, recent.get(muscleId) + fraction * sets);
-    }
-  }
-  return new Map(db.muscles.map((m) => [m.id, m.importance / (recent.get(m.id) + K)]));
-}
-
-/** Scores exercises and lists the muscles each works most. */
-export function recommender(db, today) {
-  const priority = priorities(db, today);
-  const doneToday = new Set(db.entries.filter((e) => e.day === today).map((e) => e.exerciseId));
+/**
+ * What the add screen recommends on `today`. Exercises come best first, each with its score and
+ * the pills for the muscles it works most, marking the highlighted ones. Those without a score,
+ * because they work no muscles or were done today, come last. Muscles come by priority, each with
+ * its recent sets and whether it's highlighted.
+ */
+export function recommendations(db, today) {
+  const recent = recentSets(db, today);
+  const priority = new Map(db.muscles.map((m) => [m.id, m.importance / (recent.get(m.id) + K)]));
   const names = new Map(db.muscles.map((m) => [m.id, m.name]));
+  const doneToday = new Set(db.entries.filter((e) => e.day === today).map((e) => e.exerciseId));
   const isPill = (m) => m.fraction >= PILL_FRACTION;
   // Only muscles that show as a pill somewhere can be highlighted.
   const shown = [
@@ -42,24 +34,48 @@ export function recommender(db, today) {
   ];
   const cutoff = STANDOUT * median(shown.map((id) => priority.get(id)));
   const highlighted = new Set(shown.filter((id) => priority.get(id) >= cutoff));
-  return {
-    /** How much a minute of the exercise would help, or null when it has no muscles or was
-     * already done today. */
-    score(exercise) {
-      if (!exercise.muscles.length || doneToday.has(exercise.id)) return null;
-      const set = exercise.muscles.reduce(
-        (sum, m) => sum + m.fraction * priority.get(m.muscleId),
-        0,
-      );
-      return set / exercise.minutesPerSet;
-    },
-    /** The muscles the exercise works most, most first, marking the highlighted ones. */
-    pills(exercise) {
-      return exercise.muscles
-        .filter(isPill)
-        .map((m) => ({ name: names.get(m.muscleId), highlighted: highlighted.has(m.muscleId) }));
-    },
+  // How much a minute of the exercise would help.
+  const score = (exercise) => {
+    if (!exercise.muscles.length || doneToday.has(exercise.id)) return null;
+    const set = exercise.muscles.reduce((sum, m) => sum + m.fraction * priority.get(m.muscleId), 0);
+    return set / exercise.minutesPerSet;
   };
+  const exercises = db.exercises.map((e) => ({
+    id: e.id,
+    name: e.name,
+    score: score(e),
+    pills: e.muscles
+      .filter(isPill)
+      .map((m) => ({ name: names.get(m.muscleId), highlighted: highlighted.has(m.muscleId) })),
+  }));
+  const muscles = db.muscles.map((m) => ({
+    id: m.id,
+    name: m.name,
+    recentSets: recent.get(m.id),
+    priority: priority.get(m.id),
+    highlighted: highlighted.has(m.id),
+  }));
+  return {
+    exercises: exercises.sort(
+      (a, b) => Number(a.score === null) - Number(b.score === null) || b.score - a.score,
+    ),
+    muscles: muscles.sort((a, b) => b.priority - a.priority),
+  };
+}
+
+// Each muscle's recent sets by its id: the sets up to `today` that worked it, each faded by its age
+// and times how much it counts for the muscle.
+function recentSets(db, today) {
+  const exercises = new Map(db.exercises.map((e) => [e.id, e]));
+  const recent = new Map(db.muscles.map((m) => [m.id, 0]));
+  for (const entry of db.entries.filter((e) => e.day <= today)) {
+    const age = (Date.parse(today) - Date.parse(entry.day)) / 86_400_000;
+    const sets = entry.sets.length * Math.exp(-age / FADE_DAYS);
+    for (const { muscleId, fraction } of exercises.get(entry.exerciseId).muscles) {
+      recent.set(muscleId, recent.get(muscleId) + fraction * sets);
+    }
+  }
+  return recent;
 }
 
 function median(values) {

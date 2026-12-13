@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { createWeighIn, loadData, openDb, runSql } from "../db.ts";
+import { createEntry, createExercise, createWeighIn, loadData, openDb, runSql } from "../db.ts";
+import { recommendations } from "../static/recommend.js";
 import { MARGIN, trend } from "../static/trend.js";
 
 // The single value a query of one row and column gives.
@@ -35,4 +36,26 @@ test("weight_trend is NULL without enough weigh-ins, and says how to call it", (
   expect(() => runSql(db, "SELECT weight_trend('Dec 10')")).toThrow(
     "Expected a day like '2026-12-12', not Dec 10",
   );
+});
+
+test("recommendations gives the add screen's, as of its day, and unpacks into rows", () => {
+  const db = openDb(":memory:");
+  const curl = createExercise(db, { name: "Dumbbell curl", kind: "weighted", notes: "" });
+  const row = createExercise(db, { name: "Cable row", kind: "weighted", notes: "" });
+  db.exec(`INSERT INTO muscles (name, importance) VALUES ('Biceps', 1), ('Back', 1.5);
+    INSERT INTO exercise_muscles (exercise_id, muscle_id, fraction)
+      VALUES (${curl.id}, 1, 1), (${row.id}, 2, 1), (${row.id}, 1, 0.5);`);
+  const set = { weight: 30, reps: 10, duration: null };
+  createEntry(db, { exerciseId: curl.id, day: "2026-12-05", notes: "", sets: [set, set, set] });
+  createEntry(db, { exerciseId: row.id, day: "2026-12-10", notes: "", sets: [set] });
+  const result = JSON.parse(value(db, "SELECT recommendations('2026-12-08')") as string);
+  expect(result).toEqual(recommendations(loadData(db), "2026-12-08"));
+  // The row on Dec 10 doesn't count yet.
+  expect(result.muscles.find((m: { name: string }) => m.name === "Back").recentSets).toBe(0);
+
+  const [names] = runSql(
+    db,
+    "SELECT e.value->>'name' AS name FROM json_each(recommendations('2026-12-08'), '$.exercises') AS e",
+  );
+  expect(names).toEqual([{ name: "Cable row" }, { name: "Dumbbell curl" }]);
 });

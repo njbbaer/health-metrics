@@ -6,6 +6,7 @@
 import type { SQLOutputValue } from "node:sqlite";
 import type { Data } from "./db.ts";
 import { day as dayFormat } from "./schemas.ts";
+import { cardioTotal } from "./static/cardio.js";
 import { recommendations } from "./static/recommend.js";
 import { MARGIN, trend } from "./static/trend.js";
 
@@ -41,6 +42,21 @@ export const SQL_FUNCTIONS: SqlFunction[] = [
       "What the add screen recommends on `day`, as `exercises` and `muscles` lists. Exercises come best first, each with `id`, `name`, `score`, how much a minute of it would help given how much its muscles need work, and `pills`, the muscles the screen shows for it, each with `name` and `highlighted`. An exercise that works no muscles or was done that day has a NULL `score` and comes last. Muscles come by `priority`, how much each needs work, each with `id`, `name`, `recentSets`, its sets lately, faded by age so that n sets a week holds near n, and `highlighted`, whether the screen marks it as standing out, which only muscles shown in pills can be. Get rows with json_each, like `SELECT e.value->>'name' FROM json_each(recommendations(day), '$.exercises') AS e`.",
     call(data, day) {
       return recommendations(data, asDay(day));
+    },
+  },
+  {
+    name: "cardio_totals",
+    args: [],
+    description:
+      "Every cardio session with the totals the app works out from its intervals, which aren't stored: `id`, `day`, `machine`, `duration` in seconds, and `steps` on the stairstepper or `miles` on the treadmill. Get rows with json_each, like `SELECT s.value->>'steps' FROM json_each(cardio_totals()) AS s WHERE s.value->>'day' >= '2026-12-07'`.",
+    call(data) {
+      return data.cardio.map((c) => ({
+        id: c.id,
+        day: c.day,
+        machine: c.machine,
+        duration: c.duration,
+        ...cardioTotal(c),
+      }));
     },
   },
 ];

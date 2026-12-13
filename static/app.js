@@ -2,6 +2,7 @@
 
 import Alpine from "./alpine.js";
 import { problem, request } from "./api.js";
+import { intervalLengths } from "./cardio.js";
 import {
   agoLabel,
   cardioParts,
@@ -11,7 +12,6 @@ import {
   fmtDuration,
   fmtSigned,
   getData,
-  intervalLengths,
   isoDay,
   lastBefore,
   loadData,

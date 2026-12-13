@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { createEntry, createExercise, createWeighIn, loadData, openDb, runSql } from "../db.ts";
+import {
+  createCardio,
+  createEntry,
+  createExercise,
+  createWeighIn,
+  loadData,
+  openDb,
+  runSql,
+} from "../db.ts";
 import { recommendations } from "../static/recommend.js";
 import { MARGIN, trend } from "../static/trend.js";
 
@@ -58,4 +66,37 @@ test("recommendations gives the add screen's, as of its day, and unpacks into ro
     "SELECT e.value->>'name' AS name FROM json_each(recommendations('2026-12-08'), '$.exercises') AS e",
   );
   expect(names).toEqual([{ name: "Cable row" }, { name: "Dumbbell curl" }]);
+});
+
+test("cardio_totals gives every session's steps or miles, worked out from its intervals", () => {
+  const db = openDb(":memory:");
+  const level = (start: number, level: number) => ({ start, level, speed: null, incline: null });
+  // 10 minutes at level 8 and 15 at level 10, at 66 and 78 steps a minute.
+  createCardio(db, {
+    machine: "stairstepper",
+    day: "2026-12-05",
+    duration: 1500,
+    intervals: [level(0, 8), level(600, 10)],
+    notes: "",
+  });
+  createCardio(db, {
+    machine: "treadmill",
+    day: "2026-12-08",
+    duration: 1800,
+    intervals: [{ start: 0, level: null, speed: 6, incline: 1 }],
+    notes: "",
+  });
+  const sessions = JSON.parse(value(db, "SELECT cardio_totals()") as string);
+  expect(sessions).toEqual([
+    {
+      id: 1,
+      day: "2026-12-05",
+      machine: "stairstepper",
+      duration: 1500,
+      steps: expect.any(Number),
+    },
+    { id: 2, day: "2026-12-08", machine: "treadmill", duration: 1800, miles: expect.any(Number) },
+  ]);
+  expect(sessions[0].steps).toBeCloseTo(1830);
+  expect(sessions[1].miles).toBeCloseTo(3);
 });

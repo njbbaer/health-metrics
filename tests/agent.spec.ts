@@ -1,27 +1,7 @@
 import type { SDKMessage, SessionMessage } from "@anthropic-ai/claude-agent-sdk";
 import { expect, test } from "@playwright/test";
-import { type AgentEvent, chatMessages, replyEvents, runSql } from "../agent.ts";
+import { type AgentEvent, chatMessages, instructions, replyEvents } from "../agent.ts";
 import { openDb } from "../db.ts";
-
-test("SQL runs each statement in one transaction and gives what each returned", () => {
-  const db = openDb(":memory:");
-  expect(
-    runSql(
-      db,
-      `-- A new exercise
-      INSERT INTO exercises (name, kind) VALUES ('Curl; seated', 'weighted');
-      SELECT name, kind FROM exercises; -- and what's there now
-      `,
-    ),
-  ).toEqual([{ changes: 1 }, [{ name: "Curl; seated", kind: "weighted" }]]);
-  expect(() =>
-    runSql(db, "INSERT INTO exercises (name, kind) VALUES ('Row', 'weighted'); SELEC 1"),
-  ).toThrow(/syntax error/);
-  expect(() =>
-    runSql(db, "INSERT INTO entries (exercise_id, day) VALUES (99, '2026-12-01')"),
-  ).toThrow(/FOREIGN KEY/);
-  expect(runSql(db, "SELECT name FROM exercises")).toEqual([[{ name: "Curl; seated" }]]);
-});
 
 const stream = (event: object) => ({ type: "stream_event", event }) as SDKMessage;
 const start = (type: string) => stream({ type: "content_block_start", content_block: { type } });
@@ -91,4 +71,10 @@ test("a session shows as the user's messages and the text of each reply", () => 
     { role: "user", id: "8", text: "What is this?", photos: [3, 4] },
     { role: "user", id: "9", text: "", photos: [5] },
   ]);
+});
+
+test("the chat's instructions end with the schema and the functions the app adds to SQL", () => {
+  const text = instructions(openDb(":memory:"));
+  expect(text).toContain("CREATE TABLE weight_targets");
+  expect(text).toMatch(/## SQL Functions[\s\S]*- `weight_trend\(day\)`: The weight trend/);
 });

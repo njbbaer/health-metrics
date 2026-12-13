@@ -15,6 +15,7 @@ import type {
   WeighInInput,
   WeightTarget,
 } from "./schemas.ts";
+import { SQL_FUNCTIONS } from "./sql-functions.ts";
 
 const MIGRATIONS = new URL("migrations/", import.meta.url);
 const SQLITE_CONSTRAINT_UNIQUE = 2067;
@@ -35,6 +36,7 @@ export function openDb(path: string) {
   const db = new DatabaseSync(path);
   db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
   migrate(db);
+  addFunctions(db);
   return db;
 }
 
@@ -56,6 +58,17 @@ function migrate(db: DatabaseSync) {
   }
 }
 
+// Adds the app's SQL functions, each given the data as it is when it's called.
+function addFunctions(db: DatabaseSync) {
+  for (const { name, args, call } of SQL_FUNCTIONS) {
+    db.function(name, { varargs: true }, (...values) => {
+      if (values.length !== args.length) throw new Error(`Call ${name}(${args.join(", ")})`);
+      const result = call(loadData(db), ...values);
+      return result !== null && typeof result === "object" ? JSON.stringify(result) : result;
+    });
+  }
+}
+
 export function transaction<T>(db: DatabaseSync, run: () => T): T {
   db.exec("BEGIN");
   try {
@@ -64,6 +77,38 @@ export function transaction<T>(db: DatabaseSync, run: () => T): T {
     return result;
   } catch (error) {
     db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
+// Images are stored as blobs, which would be long and useless as JSON.
+export function blobSizes(_key: string, value: unknown) {
+  return value instanceof Uint8Array ? `<${value.length}-byte blob>` : value;
+}
+
+/** Runs each statement in `sql`, all in one transaction, and returns what each gave. */
+export function runSql(db: DatabaseSync, sql: string) {
+  return transaction(db, () => {
+    const results = [];
+    let rest = sql;
+    for (;;) {
+      const statement = firstStatement(db, rest);
+      if (!statement) return results;
+      rest = rest.slice(statement.sourceSQL.length);
+      results.push(
+        statement.columns().length ? statement.all() : { changes: statement.run().changes },
+      );
+    }
+  });
+}
+
+// SQLite prepares only the first statement in the text it's given, and its source is the text
+// that statement took up. Null when only spaces and comments are left.
+function firstStatement(db: DatabaseSync, sql: string) {
+  try {
+    return db.prepare(sql);
+  } catch (error) {
+    if ((error as { code?: string }).code === "ERR_INVALID_ARG_VALUE") return null;
     throw error;
   }
 }

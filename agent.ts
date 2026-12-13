@@ -22,7 +22,8 @@ import {
   tool,
 } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
-import { getChatPhoto, getImage, transaction } from "./db.ts";
+import { blobSizes, getChatPhoto, getImage, runSql } from "./db.ts";
+import { SQL_FUNCTIONS } from "./sql-functions.ts";
 
 // Sessions are filed by the directory they ran in, so the agent runs in an empty one of its own,
 // and the chat's sessions are the only ones filed under it.
@@ -179,8 +180,8 @@ function options(db: DatabaseSync): Options {
 }
 
 // The chat's instructions, which end with the database's current schema, read from SQLite itself
-// so it's always up to date.
-function instructions(db: DatabaseSync) {
+// so it's always up to date, and the functions the app adds to SQL.
+export function instructions(db: DatabaseSync) {
   const schema = db
     .prepare(
       "SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY rowid",
@@ -188,8 +189,18 @@ function instructions(db: DatabaseSync) {
     .all()
     .map(({ sql }) => `${sql};`)
     .join("\n\n");
-  const rules = INSTRUCTIONS.map((file) => readFileSync(file, "utf8")).join("\n");
-  return `${rules}\n## Schema\n\n${schema}\n`;
+  const rules = INSTRUCTIONS.map((file) => readFileSync(file, "utf8").trim()).join("\n\n");
+  const functions = SQL_FUNCTIONS.map(
+    (f) => `- \`${f.name}(${f.args.join(", ")})\`: ${f.description}`,
+  ).join("\n");
+  return [
+    rules,
+    "## Schema",
+    schema,
+    "## SQL Functions",
+    "The app adds these to SQL, for the calculations behind its screens.",
+    functions,
+  ].join("\n\n");
 }
 
 function appTools(db: DatabaseSync) {
@@ -233,38 +244,6 @@ function textResult(text: string) {
       },
     ],
   };
-}
-
-// Images are stored as blobs, which would be long and useless as JSON.
-function blobSizes(_key: string, value: unknown) {
-  return value instanceof Uint8Array ? `<${value.length}-byte blob>` : value;
-}
-
-/** Runs each statement in `sql`, all in one transaction, and returns what each gave. */
-export function runSql(db: DatabaseSync, sql: string) {
-  return transaction(db, () => {
-    const results = [];
-    let rest = sql;
-    for (;;) {
-      const statement = firstStatement(db, rest);
-      if (!statement) return results;
-      rest = rest.slice(statement.sourceSQL.length);
-      results.push(
-        statement.columns().length ? statement.all() : { changes: statement.run().changes },
-      );
-    }
-  });
-}
-
-// SQLite prepares only the first statement in the text it's given, and its source is the text
-// that statement took up. Null when only spaces and comments are left.
-function firstStatement(db: DatabaseSync, sql: string) {
-  try {
-    return db.prepare(sql);
-  } catch (error) {
-    if ((error as { code?: string }).code === "ERR_INVALID_ARG_VALUE") return null;
-    throw error;
-  }
 }
 
 // What the chat shows while each tool runs.

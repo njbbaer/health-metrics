@@ -4,27 +4,29 @@ This app logs workouts and body weight from the user's phone at the gym. Claude 
 
 ## Database
 
-The production database is `/var/lib/health-metrics/health.db` on homeworld. Run SQL on it over ssh:
+The production database is `/var/lib/health-metrics/health.db` on homeworld. Run SQL on it through the app's container, so queries can use the app's SQL functions:
 
 ```sh
-ssh homeworld sqlite3 /var/lib/health-metrics/health.db <<'SQL'
+ssh homeworld docker exec -i health-metrics node sql.ts <<'SQL'
 <query>
 SQL
 ```
 
-`dev.db` in this repo is a snapshot for local development, not the live data.
+It prints each statement's rows as a line of JSON. The statements run in one transaction, with foreign keys on.
 
-To change data, start with `PRAGMA foreign_keys = ON`. The CLI leaves it off, so deletes wouldn't cascade or be checked.
+`dev.db` in this repo is a snapshot for local development, not the live data. Run SQL on it with `DB_PATH=dev.db node sql.ts`.
 
-To view a photo, write it out with `writefile()` and copy it down with `scp`.
+To view a photo, write it out on homeworld with `sqlite3`'s `writefile()` and copy it down with `scp`.
 
 ## Chat
 
-The app's chat runs Claude through the Agent SDK. Its instructions are `CHAT.md`, then `DATA.md` and the database's schema. Its conversations are Claude Code sessions in `/var/lib/health-metrics/claude`.
+The app's chat runs Claude through the Agent SDK. Its instructions are `CHAT.md`, then `DATA.md`, the database's schema, and the SQL functions. Its conversations are Claude Code sessions in `/var/lib/health-metrics/claude`.
 
 ## Developing
 
 Start the dev server with `npm run dev` before working on the app, unless one is already running on port 8765.
+
+Give each calculation behind the screens an entry in `sql-functions.ts`, so the chat and `sql.ts` can use it.
 
 Draw each icon as a single path. A translucent color is painted once per shape, so separate shapes brighten where they cross.
 

@@ -14,6 +14,10 @@ const TYPICAL_DRIFT = 0.1;
 // 0.1 lb either way, a variance of 0.2² / 12.
 const ROUNDING = 0.2 ** 2 / 12;
 
+// The ± shown around an estimate spans this many standard deviations, which hold the true value
+// with 95% odds.
+export const MARGIN = 1.96;
+
 const DAY_MS = 86_400_000;
 const toDays = (day) => Date.parse(day) / DAY_MS;
 const mean = (xs) => xs.reduce((sum, x) => sum + x, 0) / xs.length;

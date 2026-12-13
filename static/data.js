@@ -3,6 +3,7 @@
 
 import Alpine from "./alpine.js";
 import { request } from "./api.js";
+import { MARGIN } from "./trend.js";
 
 export function isoDay(offset = 0) {
   const d = new Date();
@@ -119,11 +120,10 @@ export function weighInParts(w) {
   return [`${fmtNum(w.weight)} lb`];
 }
 
-// A weight trend as pills: the true weight, and its rate with the margin the true rate is 95%
-// likely to be within, all to a tenth.
+// A weight trend as pills: the true weight, and its rate with its margin, all to a tenth.
 export function trendParts(t) {
   const tenth = (n) => Math.round(n * 10) / 10;
-  const margin = fmtNum(tenth(1.96 * t.rateSd));
+  const margin = fmtNum(tenth(MARGIN * t.rateSd));
   return [`${fmtNum(tenth(t.weight))} lb`, `${fmtSigned(tenth(t.rate))} ± ${margin} lb/wk`];
 }
 

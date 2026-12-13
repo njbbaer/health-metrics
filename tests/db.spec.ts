@@ -14,6 +14,7 @@ import {
   deleteWeighIn,
   loadData,
   openDb,
+  runSql,
   setDayNote,
   updateCardio,
   updateEntry,
@@ -247,4 +248,24 @@ test("empty notes are stored as NULL", () => {
     )
     .get();
   expect(stored).toEqual({ exercise: null, entry: null, weighIn: null });
+});
+
+test("SQL runs each statement in one transaction and gives what each returned", () => {
+  const db = openDb(":memory:");
+  expect(
+    runSql(
+      db,
+      `-- A new exercise
+      INSERT INTO exercises (name, kind) VALUES ('Curl; seated', 'weighted');
+      SELECT name, kind FROM exercises; -- and what's there now
+      `,
+    ),
+  ).toEqual([{ changes: 1 }, [{ name: "Curl; seated", kind: "weighted" }]]);
+  expect(() =>
+    runSql(db, "INSERT INTO exercises (name, kind) VALUES ('Row', 'weighted'); SELEC 1"),
+  ).toThrow(/syntax error/);
+  expect(() =>
+    runSql(db, "INSERT INTO entries (exercise_id, day) VALUES (99, '2026-12-01')"),
+  ).toThrow(/FOREIGN KEY/);
+  expect(runSql(db, "SELECT name FROM exercises")).toEqual([[{ name: "Curl; seated" }]]);
 });

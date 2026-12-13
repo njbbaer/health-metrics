@@ -217,6 +217,37 @@ test("taking back a message stops the reply to it", async ({ page, agent }) => {
   await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
 });
 
+test("with a mouse, Enter sends and Shift+Enter starts a new line", async ({
+  browser,
+  serverURL,
+}) => {
+  // The tests' browser is set up like a phone, with touch, so this one has a mouse instead.
+  const desktop = await browser.newContext({ baseURL: serverURL, hasTouch: false });
+  const page = await desktop.newPage();
+  await go(page, "/chat");
+  const box = page.getByLabel("Message");
+  // An empty message isn't sent, and the Enter doesn't start a line either.
+  await box.press("Enter");
+  await expect(box).toHaveValue("");
+  await box.fill("Two sets");
+  await box.press("Shift+Enter");
+  await box.pressSequentially("of ten");
+  await expect(box).toHaveValue("Two sets\nof ten");
+  await box.press("Enter");
+  await expect(messages(page).first()).toHaveText("Two sets\nof ten");
+  await expect(box).toHaveValue("");
+  await desktop.close();
+});
+
+test("on a phone, Enter starts a new line", async ({ page }) => {
+  await go(page, "/chat");
+  const box = page.getByLabel("Message");
+  await box.fill("Two sets");
+  await box.press("Enter");
+  await expect(box).toHaveValue("Two sets\n");
+  await expect(messages(page)).toHaveCount(0);
+});
+
 test("a new chat starts over", async ({ page, agent }) => {
   agent.conversation.push(
     { role: "user", id: "1", text: "Hi", photos: [] },

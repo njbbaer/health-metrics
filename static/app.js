@@ -806,6 +806,21 @@ function chatPage() {
       for (const photo of this.photos) URL.revokeObjectURL(photo.url);
       this.photos = blobs.map((blob) => ({ blob, url: URL.createObjectURL(blob) }));
     },
+    // Whether there's a message or photo to send and nothing else under way.
+    get canSend() {
+      return (
+        !this.busy &&
+        !this.reading &&
+        !this.sending &&
+        Boolean(this.draft.trim() || this.photos.length)
+      );
+    },
+    // With a mouse or trackpad, Enter sends unless Shift is held. On a phone, it starts a new line.
+    enter(event) {
+      if (event.shiftKey || event.isComposing || !matchMedia("(pointer: fine)").matches) return;
+      event.preventDefault();
+      if (this.canSend) event.target.form.requestSubmit();
+    },
     async send() {
       pinned = true;
       scrollToEnd();

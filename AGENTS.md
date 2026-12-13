@@ -4,7 +4,7 @@ This app logs workouts and body weight from the user's phone at the gym. Claude 
 
 ## Database
 
-The production database is `/var/lib/health-metrics/health.db` on homeworld. Run SQL on it through the app's container, so queries can use the app's SQL functions:
+The production database is `/var/lib/health-metrics/health.db` on homeworld. Run SQL on it through the app's container, so queries can use the app's SQL functions in `server/sql-functions.ts`:
 
 ```sh
 ssh homeworld docker exec -i health-metrics node server/sql.ts <<'SQL'

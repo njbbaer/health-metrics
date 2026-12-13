@@ -42,8 +42,7 @@ const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 export function api(db: DatabaseSync, agent: Agent) {
   const api = new Hono();
 
-  // Browsers may otherwise answer a request from their cache, such as on back and forward.
-  // Images set their own caching.
+  // Browsers may otherwise answer from cache, as on back and forward. Images set their own caching.
   api.use(async (c, next) => {
     await next();
     if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store");

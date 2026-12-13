@@ -84,9 +84,8 @@ export type Tip = { id: number; text: string };
 export type Muscle = { id: number; name: string; importance: number };
 // How much one set of an exercise counts as a set for a muscle, where 1 is a full set.
 export type MuscleWorked = { muscleId: number; fraction: number };
-// An exercise's icon and photo are the URLs they're served at, or null. Its tips are the ones
-// not yet dismissed, oldest first. Its muscles come most worked first. A set takes about
-// `minutesPerSet`, including rest.
+// An exercise's icon and photo are their URLs or null, its tips are those not yet dismissed, oldest
+// first, and its muscles come most worked first. A set takes about `minutesPerSet` with rest.
 export type Exercise = ExerciseInput & {
   id: number;
   minutesPerSet: number;

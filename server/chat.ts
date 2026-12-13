@@ -1,7 +1,6 @@
-// The chat's routes, and its conversation as the screen shows it. The screen follows the
-// conversation over server-sent events: a `state` event with all of it when the screen connects
-// and whenever more than a reply's text changes, a `text` event with each bit of reply text as
-// it's written, which goes on the end of the last message, and a `ping` every few seconds.
+// The chat's routes. Its screen follows the conversation over server-sent events: `state` with all
+// of it on connecting or any change beyond reply text, `text` with each new bit of the last
+// message, and `ping` every few seconds.
 
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
@@ -29,8 +28,7 @@ const messageInput = z
 
 type State = {
   messages: ChatMessage[];
-  // Whether a reply is being written, what it's doing when it isn't writing, and why the last
-  // one failed.
+  // Whether a reply is being written, what it's doing when not writing, and why the last failed.
   busy: boolean;
   status: string;
   error: string;
@@ -59,8 +57,7 @@ export function chat(agent: Agent, db: DatabaseSync) {
     for (const screen of screens) screen.writeSSE({ event, data: JSON.stringify(data) });
   }
 
-  // Everything before the first await runs as soon as it's called, so a second message can't
-  // start another reply.
+  // Everything before the first await runs at once, so a second message can't start another reply.
   async function reply(state: State, message: UserMessage) {
     const answer = { role: "assistant" as const, text: "" };
     state.messages.push({ role: "user", ...message }, answer);

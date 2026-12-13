@@ -22,8 +22,7 @@ export async function loadData() {
   data = Alpine.reactive(await fetchData());
 }
 
-// Puts freshly fetched data in place of the old. The object stays the same, so the screens
-// showing it update.
+// Puts fresh data in place of the old, keeping the same object so the screens showing it update.
 export function replaceData(fresh) {
   Object.assign(data, fresh);
 }

@@ -1,7 +1,5 @@
-// Functions the app adds to its SQL, so queries can use the calculations behind its screens. Each
-// gets the app's data, the same the screens get, then its arguments from the query, and gives back
-// a number, text, NULL, or an object, which SQL gets as JSON. The chat's instructions list them
-// with their descriptions.
+// Functions the app adds to SQL for the calculations behind its screens. Each gets the app's data,
+// as the screens do, then the query's arguments, and returns a value or an object, given as JSON.
 
 import type { SQLOutputValue } from "node:sqlite";
 import { cardioTotal } from "../static/cardio.js";

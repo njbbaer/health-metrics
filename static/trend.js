@@ -1,21 +1,16 @@
-// Estimates true weight and its rate of change from weigh-ins, with a Kalman filter. True weight
-// changes at a rate that drifts at random, and each day's weigh-in is the true weight plus noise,
-// such as water and food. How noisy weigh-ins are and how fast the rate drifts are fitted to the
-// weigh-ins. A new target means the rate may have changed by as much as the target did, so the
-// rate's variance grows by the square of the change.
+// Estimates true weight and its rate of change from weigh-ins with a Kalman filter. The rate drifts
+// at random and each day's weigh-in adds noise like water and food, both fitted to the weigh-ins.
+// A new target widens the rate's variance by the square of its change.
 //
-// Times are in days and rates in lb a day, except that targets and results give rates a week.
+// Times are in days and rates in lb a day, except targets and results, which use lb a week.
 
-// Even odds, before any weigh-ins, that the rate drifts by less than this in a week, in lb a week.
-// It's a judgment of how much a rate wanders without a change of target, and weigh-ins outweigh it
-// as they build up.
+// Even odds, before any weigh-ins, that the rate drifts less than this in a week, in lb a week: a
+// judgment of how a rate wanders without a new target, which weigh-ins outweigh as they build up.
 const TYPICAL_DRIFT = 0.1;
-// Weigh-ins are read to the nearest 0.2 lb, so even a scale with no other noise is off by up to
-// 0.1 lb either way, a variance of 0.2² / 12.
+// Weigh-ins read to the nearest 0.2 lb are off by up to 0.1 lb, a variance of 0.2² / 12.
 const ROUNDING = 0.2 ** 2 / 12;
 
-// The ± shown around an estimate spans this many standard deviations, which hold the true value
-// with 95% odds.
+// The ± shown around an estimate spans this many standard deviations, for 95% odds.
 export const MARGIN = 1.96;
 
 const DAY_MS = 86_400_000;
@@ -25,9 +20,8 @@ const mean = (xs) => xs.reduce((sum, x) => sum + x, 0) / xs.length;
 const weeklyDrift = (q) => Math.sqrt(q * 7) * 7;
 
 /**
- * The trend as of `day`, from the weigh-ins and targets up to then: the true weight and its rate
- * of change, each with its standard deviation, and the noise levels fitted to the weigh-ins. Null
- * until there are weigh-ins on four days, two to start from and two to fit the noise with.
+ * The trend as of `day` from the weigh-ins and targets up to then: true weight and rate, each with
+ * its standard deviation, and the fitted noise. Null until there are weigh-ins on four days.
  */
 export function trend(weighIns, targets, day) {
   const until = toDays(day);
@@ -62,15 +56,12 @@ function targetChanges(targets) {
   }));
 }
 
-// The likeliest noise levels given the readings: R, the variance of a reading about the true
-// weight, and q, how fast the rate's variance grows a day. They're searched for by their logs,
-// which are unbounded and free of units, with R's above the rounding. A short history can't tell
-// drift from noise, so before the readings, the weekly drift is taken to be half-Cauchy with
-// TYPICAL_DRIFT as its median, and each order of size of R as equally likely.
+// The likeliest noise levels: R, a reading's variance about the true weight, and q, how fast the
+// rate's variance grows a day, searched by their unitless logs. A short history can't tell drift
+// from noise, so the weekly drift's prior is half-Cauchy, median TYPICAL_DRIFT. Log R's is flat.
 function fitNoise(readings, changes) {
   const toNoise = ([logR, logQ]) => ({ R: ROUNDING + Math.exp(logR), q: Math.exp(logQ) });
-  // The half-Cauchy density of the drift, times how fast the drift grows with log q, which is in
-  // proportion to the drift.
+  // The drift's half-Cauchy density, times its growth with log q, which is proportional to it.
   const logPrior = (q) => {
     const drift = weeklyDrift(q);
     return Math.log(drift) - Math.log1p((drift / TYPICAL_DRIFT) ** 2);
@@ -88,9 +79,8 @@ function fitNoise(readings, changes) {
   return toNoise(minimize((x) => -logProbability(x), start));
 }
 
-// Runs the filter over the readings and on to `until`, applying each target change at the start
-// of its day. Returns the belief it ends with and how likely the readings were under it. The first
-// two readings give the weight and rate to start from, so they don't count toward the likelihood.
+// Runs the filter over the readings and on to `until`, with each target change at the start of its
+// day. Returns the final belief and the readings' likelihood, less the first two it starts from.
 function run(readings, changes, { R, q }, until = readings.at(-1).t) {
   const [first, second, ...rest] = readings;
   let next = 0;
@@ -120,11 +110,9 @@ function run(readings, changes, { R, q }, until = readings.at(-1).t) {
   return { belief, logLikelihood };
 }
 
-// The belief at the second reading. Nothing was known of the rate before, so the weight is the
-// reading, and the rate is the slope from the first. The slope is off by the noise in both
-// readings and by how far drift could bend the path between them. It's the rate averaged over the
-// time between, so a target change in between also leaves it off by the change's share of the time
-// before the change.
+// The belief at the second reading, knowing nothing of the rate before: the weight is the reading
+// and the rate the slope from the first. That slope is off by both readings' noise, drift between
+// them, and any target change between them, by its share of the time before, as it's an average.
 function start(first, second, changes, R, q) {
   const dt = second.t - first.t;
   const changed = changes.reduce((sum, c) => sum + c.variance * ((c.t - first.t) / dt) ** 2, 0);

@@ -26,8 +26,7 @@ export function matchRoute(href) {
   return null;
 }
 
-// Goes back to the feed already in this tab's history, so saved forms sit ahead of it
-// instead of piling up behind it.
+// Goes back to the feed in this tab's history, so saved forms sit ahead of it, not piled behind.
 export function returnToFeed() {
   const feed = navigation
     .entries()

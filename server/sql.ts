@@ -1,6 +1,5 @@
-// Runs the SQL on stdin through the app's database connection, so it can use the app's SQL
-// functions, and prints what each statement gave as a line of JSON. The statements run in one
-// transaction, with foreign keys on.
+// Runs the SQL on stdin with the app's SQL functions, in one transaction with foreign keys on, and
+// prints what each statement gave as a line of JSON.
 
 import { readFileSync } from "node:fs";
 import { blobSizes, openDb, runSql } from "./db.ts";

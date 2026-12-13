@@ -167,8 +167,7 @@ function recency(last) {
   };
 }
 
-// Most recently done first, by day and then by when it was logged. Never-done rows come last, by
-// name.
+// Most recently done first, by day then by when logged. Never-done rows come last, by name.
 function byRecency(a, b) {
   if (a.last && b.last) {
     return b.last.day.localeCompare(a.last.day) || b.last.createdAt.localeCompare(a.last.createdAt);
@@ -211,9 +210,8 @@ function addPage() {
       ...recency(newest(db.weighIns)),
     },
   ];
-  // The exercises that would help most right now come first. The rest, which have no muscles to
-  // score, follow by when they were last done. The list leaves out what's been done today, and a
-  // search covers everything.
+  // The exercises that would help most come first, then the rest by when they were last done. The
+  // list leaves out what's done today, which a search still finds.
   const rows = [...exercises, ...others].sort(
     (a, b) => (b.score ?? 0) - (a.score ?? 0) || byRecency(a, b),
   );
@@ -232,12 +230,10 @@ function addPage() {
   };
 }
 
-// The parts the Exercise, Cardio, and Weigh-in screens share. Each screen adds the `title` and
-// `glyph` its header shows; `values()`, what Save stores; `fill()`, which fills the form from its
-// record or, on a new form, with where to start; `history()`, the records its Last time box picks
-// from; and `parts()`, which formats a record as pills. `keep` names the screen's own state
-// that's kept with its history entry. Exercise and Cardio keep their list of sets or intervals
-// in `rows`.
+// The parts the Exercise, Cardio, and Weigh-in screens share. Each screen adds `title` and `glyph`
+// for its header, `values()` for what Save stores, `fill()` to fill the form from its record or a
+// starting point, `history()` for the records Last time picks from, and `parts()` to show a record
+// as pills. `keep` names state kept with its history entry, like the sets or intervals in `rows`.
 function formBase({ record, collection, path, keep }, screen) {
   // What Save would store before any edits, to tell whether there are unsaved ones.
   let pristine;
@@ -267,8 +263,7 @@ function formBase({ record, collection, path, keep }, screen) {
     restore(kept) {
       Object.assign(this, kept, kept.rows ? { rows: kept.rows.map(keyed) } : {});
     },
-    // Unsaved edits, or null once saved or deleted. It's a plain copy, since history state can't
-    // hold Alpine's proxies.
+    // Unsaved edits, null once saved or deleted, copied plain since history can't hold proxies.
     formState() {
       return this.done ? null : JSON.parse(JSON.stringify(pick(this, ["day", "notes", ...keep])));
     },
@@ -365,9 +360,8 @@ function formBase({ record, collection, path, keep }, screen) {
   return Object.defineProperties(base, Object.getOwnPropertyDescriptors(screen));
 }
 
-// `step` is the −/+ increment, and `whole` fields only take whole numbers. Values can't go below
-// `min`, which is 0 unless given, or above `max`. Added weight is optional and can go below zero,
-// which means assist from an assisted machine.
+// `step` is the −/+ increment and `whole` fields take only whole numbers. Values stay between
+// `min`, 0 unless given, and `max`, except added weight, which is optional and negative for assist.
 const ADDED_WEIGHT = { key: "weight", label: "added lb", step: 5, optional: true, signed: true };
 
 const SET_FIELDS = {
@@ -422,8 +416,7 @@ function exercisePage(route) {
         return this.rows.length > 0;
       },
       // The exercise dialog's edits. An image is undefined when unchanged and null when removed.
-      // `tips` is the list the dialog shows, with a null id on the ones Save adds, and `dismissed`
-      // holds the ids of the ones Save dismisses. `tip` is the text being typed for the next one.
+      // `tips` has null ids on new ones, `dismissed` the ids to dismiss, and `tip` the one typed.
       draft: { name: "", notes: "", tips: [], dismissed: [], tip: "" },
       editBusy: false,
       editError: "",
@@ -528,9 +521,8 @@ function exercisePage(route) {
         }
         this.addDraftTip();
         this.editBusy = true;
-        // Each change is applied as soon as the server has it, so after a failure, saving again
-        // only redoes what didn't save. The name goes first, so a duplicate is caught before any
-        // image uploads.
+        // Each change applies once the server has it, so saving after a failure redoes only the
+        // rest. The name goes first, so a duplicate is caught before any image uploads.
         try {
           Object.assign(
             exercise,
@@ -673,8 +665,7 @@ function weighInPage(route) {
         return db.weighIns;
       },
       parts: weighInParts,
-      // The trend as of the form's day from the saved weigh-ins, so it holds still while a weight
-      // is typed. Null without enough weigh-ins.
+      // The trend as of the form's day from saved weigh-ins, so it holds still while typing.
       get trendPills() {
         const t = trend(db.weighIns, db.weightTargets, this.day);
         return t && trendParts(t);
@@ -696,9 +687,8 @@ function weighInPage(route) {
 // The server pings the chat's stream every 5 seconds, so one that's quiet for longer has dropped.
 const QUIET_MS = 10_000;
 
-// The chat with Claude. The server keeps the conversation and goes on with a reply while the screen
-// is closed, so the screen follows the server's copy: all of it on connecting, then each change.
-// A reply can change the app's data, so the data loads again after each one.
+// The chat with Claude. The server keeps the conversation, replying even with the screen closed, so
+// the screen follows its copy. Data reloads after each reply, since a reply can change it.
 function chatPage() {
   // The stream from the server, and the countdown to replacing it.
   let events = null;
@@ -718,8 +708,7 @@ function chatPage() {
     // Whether the stream has been heard from lately.
     connected: true,
     messages: [],
-    // Whether a reply is being written, what it's doing when it isn't writing, and why the last
-    // one failed.
+    // Whether a reply is being written, what it's doing when not writing, and why the last failed.
     busy: false,
     status: "",
     error: "",
@@ -876,8 +865,7 @@ function chatPage() {
 function app() {
   return {
     route: matchRoute(location.href) ?? FEED,
-    // Set on coming back to the app, since the data may have been changed elsewhere since it
-    // loaded, or a new day started.
+    // Set on returning to the app, since the data may have changed elsewhere or a new day begun.
     stale: false,
     // The page's markup calls these directly, and every screen inherits them.
     dayLabel,
@@ -935,9 +923,8 @@ function app() {
         returnToFeed();
       }
     },
-    // Loads stale data again in the background and swaps it in on the feed. Forms and the Add
-    // screen are built from the data and keep pointing into it, so it never changes under them;
-    // it waits until you're back on the feed.
+    // Reloads stale data in the background and swaps it in on the feed. Forms and the Add screen
+    // point into the data they were built from, so it waits until you're back on the feed.
     async refresh() {
       if (!this.stale || this.route.name !== "feed") return;
       const fresh = await fetchData().catch(() => null);

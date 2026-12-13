@@ -1,8 +1,6 @@
-// Scores exercises by how much a minute of each would help right now. A muscle's priority is its
-// importance divided by its recent sets plus K, so each set it gets helps less than the one
-// before. A set of an exercise is worth its muscles' priorities, each times how much the set
-// counts for that muscle, and the exercise's score is that worth per minute. Days are YYYY-MM-DD,
-// and `today` is the local date.
+// Scores exercises by how much a minute of each would help. A muscle's priority is its importance
+// over its recent sets plus K, so each set helps less than the last. An exercise's score sums its
+// muscles' priorities, each times how much a set counts for it, per minute. Days are local dates.
 
 // A set counts for less as it ages, falling by a factor of e every 7 days, a half-life of about 5
 // days. A muscle trained n sets a week then holds near n recent sets.
@@ -10,17 +8,14 @@ const FADE_DAYS = 7;
 // Fits the diminishing returns to the square-root curve of muscle growth against weekly sets in
 // Pelland et al. 2025, over 0 to 20 sets.
 const K = 2;
-// A muscle is highlighted when its priority is at least this many times the median of the muscles
-// that show as pills.
+// A muscle is highlighted at this many times the median priority of the muscles shown as pills.
 const STANDOUT = 1.5;
 // The least a muscle can be worked and still show as a pill.
 const PILL_FRACTION = 0.75;
 
 /**
- * What the add screen recommends on `today`. Exercises come best first, each with its score and
- * the pills for the muscles it works most, marking the highlighted ones. Those without a score,
- * because they work no muscles or were done today, come last. Muscles come by priority, each with
- * its recent sets and whether it's highlighted.
+ * What the add screen recommends on `today`: exercises best first with their scores and pills, the
+ * unscored last, and muscles by priority with their recent sets and whether they're highlighted.
  */
 export function recommendations(db, today) {
   const recent = recentSets(db, today);

@@ -34,8 +34,7 @@ async function addNames(page: Page) {
   return (await rows.allInnerTexts()).map((text) => text.split("\n")[0]);
 }
 
-// Worked out from the seed: Leg Press is the only exercise for glutes, and upper chest was last
-// worked 6 days ago.
+// From the seed: Leg Press is the only glutes exercise, and upper chest was last worked 6 days ago.
 const RECOMMENDED = [
   "Leg Press",
   "Incline DB Press",

@@ -10,9 +10,8 @@ const server = serve({ fetch: createApp(db, claudeAgent(db)).fetch, port }, (inf
   console.log(`Listening on http://localhost:${info.port}`);
 });
 
-// Docker stops containers with SIGTERM, which Node ignores when it's the container's first process.
-// The chat screen's connection never ends on its own, so a moment after the server stops taking
-// requests, the connections still open are closed.
+// Docker stops containers with SIGTERM, which Node ignores as the container's first process. Chat
+// streams never end on their own, so connections still open a moment after stopping are closed.
 process.on("SIGTERM", () => {
   server.close(() => {
     db.close();

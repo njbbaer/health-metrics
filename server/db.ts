@@ -113,9 +113,8 @@ function firstStatement(db: DatabaseSync, sql: string) {
   }
 }
 
-// Columns are renamed to the names the frontend uses, and missing notes come back as "". An
-// exercise's tips and muscles, an entry's sets, and a session's intervals come back in order as a
-// JSON array.
+// Columns get the frontend's names, and missing notes come back as "". An exercise's tips and
+// muscles, an entry's sets, and a session's intervals come back in order as JSON arrays.
 const EXERCISE = `SELECT id, name, kind, coalesce(notes, '') AS notes,
   minutes_per_set AS minutesPerSet,
   (SELECT created_at FROM exercise_images WHERE exercise_id = exercises.id AND kind = 'icon') AS icon,

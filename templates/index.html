@@ -27,9 +27,8 @@
     <!-- The feed stays rendered behind other screens; each other screen is rebuilt when its URL changes.
          It's hidden with the hidden attribute, which changes in the same step as the other screen, where x-show would wait a frame. -->
     <div :hidden="route.name !== 'feed'" x-data="feedPage()" class="relative flex h-full flex-col">
-      <!-- Each day's heading pins to the top as the screen's header, and the next day's heading slides up over it.
-           The sections take no space of their own, so the headings all pin within the whole feed rather than their own day.
-           The bottom padding leaves room to scroll the last day out from under the Add button. -->
+      <!-- Day headings pin to the top as the header, each sliding up over the one before. The sections take no space,
+           so the headings pin within the whole feed. The bottom padding lets the last day scroll clear of the Add button. -->
       <main class="mx-auto max-w-md min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-4 pb-24">
         <template x-for="day in days" :key="day.day">
           <section class="contents">
@@ -371,9 +370,8 @@
               </div>
               </form>
 
-              <!-- The bar stays at the bottom of the screen, except on a short one, where it would sit
-                   on top of the keyboard. There it's just the end of the form. It also shows a failed
-                   delete's error, on an entry with nothing to save. -->
+              <!-- The bar stays at the bottom, except on a short screen, where it would sit on the keyboard and ends
+                   the form instead. It also shows a failed delete's error, on an entry with nothing to save. -->
               <div x-show="hasChanges || error" class="sticky bottom-0 border-t border-base-300 bg-base-200 py-3 short:static short:border-0 short:bg-transparent short:pt-0 short:pb-6">
                 <div class="mx-auto grid max-w-md gap-3 px-4">
                   <div x-show="error" role="alert" class="alert alert-error py-2"><span x-text="error"></span></div>

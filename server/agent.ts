@@ -1,7 +1,5 @@
-// The chat's agent: Claude, run through the Agent SDK on the Claude account the server signs in to.
-// Its tools read and change the app's database, show an exercise's photo, read and search the app's
-// code, and search and read the web. A conversation is an Agent SDK session, which Claude Code
-// keeps in its config directory.
+// The chat's agent: Claude through the Agent SDK, on the account the server signs in to. Each
+// conversation is an Agent SDK session, kept in Claude Code's config directory.
 
 import type { UUID } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
@@ -40,10 +38,7 @@ const MAX_RESULT = 50_000;
 // Nothing else on disk is readable, including the chat's own sign-in in CLAUDE_CONFIG_DIR.
 const CODE = fileURLToPath(new URL("..", import.meta.url));
 
-/**
- * A message the user sends, with its id in the session and its photos by their ids in
- * `chat_photos`.
- */
+/** A message the user sends, with its id in the session and its photos' ids in `chat_photos`. */
 export type UserMessage = { id: string; text: string; photos: number[] };
 
 /** A message in the chat. */
@@ -172,8 +167,7 @@ export function options(db: DatabaseSync): Options {
   return {
     model: "claude-opus-5-5",
     cwd: DIR,
-    // The instructions are rendered for each reply, so changes to them apply to the conversation
-    // already going.
+    // Rendered for each reply, so instruction changes apply to conversations already going.
     systemPrompt: { type: "custom", prompt: instructions(db), snapshot: false },
     // None of the settings, instructions, or plugins of the account's own Claude Code.
     settingSources: [],
@@ -276,9 +270,8 @@ function toolStatus(name: string, input: unknown) {
 }
 
 /**
- * Turns the SDK's messages for one reply into the chat's events. A reply's blocks of text, from
- * before and after its steps, are joined into one, a paragraph apart. Messages from within a tool
- * call aren't part of the reply.
+ * Turns the SDK's messages for one reply into the chat's events, joining its blocks of text a
+ * paragraph apart and leaving out messages from within a tool call.
  */
 export function replyEvents() {
   let wrote = false;
@@ -312,10 +305,7 @@ export function replyEvents() {
 
 type Content = string | { type: string; text?: string }[];
 
-/**
- * A session as the chat shows it: the user's messages with their photos, and the text of each
- * reply, without the steps in between.
- */
+/** A session as the chat shows it: the user's messages and photos, and each reply's text. */
 export function chatMessages(history: SessionMessage[]): ChatMessage[] {
   const messages: ChatMessage[] = [];
   for (const { type, uuid, message } of history) {

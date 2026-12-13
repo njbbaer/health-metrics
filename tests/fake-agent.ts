@@ -5,10 +5,7 @@ export type Reply = (message: UserMessage, signal: AbortSignal) => AsyncIterable
 
 export type FakeAgent = Agent & { conversation: ChatMessage[]; replies: Reply[] };
 
-/**
- * A stand-in for Claude. Its conversation is `conversation`, and it gives the replies a test puts
- * in `replies`, in order, then echoes each message.
- */
+/** A stand-in for Claude that gives the replies a test puts in `replies`, then echoes messages. */
 export function fakeAgent(): FakeAgent {
   return {
     conversation: [],

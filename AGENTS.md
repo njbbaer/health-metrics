@@ -26,7 +26,7 @@ The app's chat runs Claude through the Agent SDK. Its instructions are `CHAT.md`
 
 Start the dev server with `npm run dev` before working on the app, unless one is already running on port 8765.
 
-Give each calculation behind the screens an entry in `sql-functions.ts`, so the chat and `sql.ts` can use it.
+Keep the chat in step with the screens: anything a screen works out rather than reads from the database should reach the chat through `sql-functions.ts`, using the same code the screen runs. Prefer a few functions that each give a lot.
 
 Draw each icon as a single path. A translucent color is painted once per shape, so separate shapes brighten where they cross.
 

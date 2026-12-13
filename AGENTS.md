@@ -20,7 +20,7 @@ To view a photo, write it out on homeworld with `sqlite3`'s `writefile()` and co
 
 ## Chat
 
-The app's chat runs Claude through the Agent SDK. Its instructions are `CHAT.md`, then `DATA.md`, the database's schema, and the SQL functions. Its conversations are Claude Code sessions in `/var/lib/health-metrics/claude`.
+The app's chat runs Claude through the Agent SDK. Its instructions are `CHAT.md`, then `DATA.md`, the database's schema, the SQL functions, and where the app's code is. It can read the app's code and no other files, since its sign-in is on the same disk. Its conversations are Claude Code sessions in `/var/lib/health-metrics/claude`.
 
 ## Developing
 

@@ -1,6 +1,7 @@
+import { fileURLToPath } from "node:url";
 import type { SDKMessage, SessionMessage } from "@anthropic-ai/claude-agent-sdk";
 import { expect, test } from "@playwright/test";
-import { type AgentEvent, chatMessages, instructions, replyEvents } from "../agent.ts";
+import { type AgentEvent, chatMessages, instructions, options, replyEvents } from "../agent.ts";
 import { openDb } from "../db.ts";
 
 const stream = (event: object) => ({ type: "stream_event", event }) as SDKMessage;
@@ -73,8 +74,23 @@ test("a session shows as the user's messages and the text of each reply", () => 
   ]);
 });
 
-test("the chat's instructions end with the schema and the functions the app adds to SQL", () => {
+test("the chat's instructions end with the schema, the SQL functions, and where the code is", () => {
   const text = instructions(openDb(":memory:"));
   expect(text).toContain("CREATE TABLE weight_targets");
   expect(text).toMatch(/## SQL Functions[\s\S]*- `weight_trend\(day\)`: The weight trend/);
+  expect(text).toContain(
+    `The app's code is in \`${fileURLToPath(new URL("..", import.meta.url))}\`.`,
+  );
+});
+
+test("the chat can read the app's code outside node_modules, and no other files", () => {
+  const code = fileURLToPath(new URL("..", import.meta.url));
+  const { permissionMode, tools, allowedTools, disallowedTools } = options(openDb(":memory:"));
+  // Anything not allowed is denied, and a Read rule also covers Grep and Glob.
+  expect(permissionMode).toBe("dontAsk");
+  expect(tools).toEqual(["WebSearch", "WebFetch", "Read", "Grep", "Glob"]);
+  expect(allowedTools?.filter((rule) => /^(Read|Grep|Glob)\b/.test(rule))).toEqual([
+    `Read(/${code}**)`,
+  ]);
+  expect(disallowedTools).toEqual([`Read(/${code}node_modules/**)`]);
 });

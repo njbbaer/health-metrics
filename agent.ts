@@ -1,12 +1,14 @@
 // The chat's agent: Claude, run through the Agent SDK on the Claude account the server signs in to.
-// Its tools read and change the app's database, show an exercise's photo, and search and read the
-// web. A conversation is an Agent SDK session, which Claude Code keeps in its config directory.
+// Its tools read and change the app's database, show an exercise's photo, read and search the app's
+// code, and search and read the web. A conversation is an Agent SDK session, which Claude Code
+// keeps in its config directory.
 
 import type { UUID } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
+import { fileURLToPath } from "node:url";
 import {
   archiveSession,
   createSdkMcpServer,
@@ -32,6 +34,9 @@ const DIR = join(tmpdir(), "health-metrics-chat");
 const INSTRUCTIONS = ["CHAT.md", "DATA.md"].map((file) => new URL(file, import.meta.url));
 // The most a tool result says, so one broad query can't flood the conversation.
 const MAX_RESULT = 50_000;
+// The app's code, which the chat can read and search to explain how the app works things out.
+// Nothing else on disk is readable, including the chat's own sign-in in CLAUDE_CONFIG_DIR.
+const CODE = fileURLToPath(new URL(".", import.meta.url));
 
 /**
  * A message the user sends, with its id in the session and its photos by their ids in
@@ -161,7 +166,7 @@ async function* prompt(
   };
 }
 
-function options(db: DatabaseSync): Options {
+export function options(db: DatabaseSync): Options {
   return {
     model: "claude-opus-5-5",
     cwd: DIR,
@@ -170,9 +175,11 @@ function options(db: DatabaseSync): Options {
     systemPrompt: { type: "custom", prompt: instructions(db), snapshot: false },
     // None of the settings, instructions, or plugins of the account's own Claude Code.
     settingSources: [],
-    tools: ["WebSearch", "WebFetch"],
+    tools: ["WebSearch", "WebFetch", "Read", "Grep", "Glob"],
     mcpServers: { app: appTools(db) },
-    allowedTools: ["mcp__app__sql", "mcp__app__photo", "WebSearch", "WebFetch"],
+    // A Read rule covers Grep and Glob too, and a path starting with // is absolute.
+    allowedTools: ["mcp__app__sql", "mcp__app__photo", "WebSearch", "WebFetch", `Read(/${CODE}**)`],
+    disallowedTools: [`Read(/${CODE}node_modules/**)`],
     permissionMode: "dontAsk",
     includePartialMessages: true,
     maxTurns: 50,
@@ -180,7 +187,7 @@ function options(db: DatabaseSync): Options {
 }
 
 // The chat's instructions, which end with the database's current schema, read from SQLite itself
-// so it's always up to date, and the functions the app adds to SQL.
+// so it's always up to date, the functions the app adds to SQL, and where its code is.
 export function instructions(db: DatabaseSync) {
   const schema = db
     .prepare(
@@ -200,6 +207,8 @@ export function instructions(db: DatabaseSync) {
     "## SQL Functions",
     "The app adds these to SQL, for the calculations behind its screens.",
     functions,
+    "## Code",
+    `The app's code is in \`${CODE}\`.`,
   ].join("\n\n");
 }
 
@@ -251,6 +260,9 @@ const TOOL_STATUS: Record<string, string> = {
   mcp__app__photo: "Looking at the photo",
   WebSearch: "Searching the web",
   WebFetch: "Reading a page",
+  Read: "Reading the app's code",
+  Grep: "Searching the app's code",
+  Glob: "Searching the app's code",
 };
 
 function toolStatus(name: string, input: unknown) {

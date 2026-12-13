@@ -257,7 +257,7 @@ function textResult(text: string) {
 
 // What the chat shows while each tool runs.
 const TOOL_STATUS: Record<string, string> = {
-  mcp__app__photo: "Looking at the photo",
+  mcp__app__photo: "Looking at a photo",
   WebSearch: "Searching the web",
   WebFetch: "Reading a page",
   Read: "Reading the app's code",

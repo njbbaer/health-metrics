@@ -3,8 +3,8 @@ import type { AddressInfo } from "node:net";
 import type { DatabaseSync } from "node:sqlite";
 import { serve } from "@hono/node-server";
 import { test as base, expect } from "@playwright/test";
-import { createApp } from "../app.ts";
-import { openDb } from "../db.ts";
+import { createApp } from "../server/app.ts";
+import { openDb } from "../server/db.ts";
 import { type FakeAgent, fakeAgent } from "./fake-agent.ts";
 import { seed } from "./seed.ts";
 

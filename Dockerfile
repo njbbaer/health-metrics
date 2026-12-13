@@ -16,4 +16,4 @@ RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 COPY . .
 COPY --from=css /app/static/app.css static/
 USER node
-CMD ["node", "server.ts"]
+CMD ["node", "server/main.ts"]

@@ -31,12 +31,14 @@ import { SQL_FUNCTIONS } from "./sql-functions.ts";
 // and the chat's sessions are the only ones filed under it.
 const DIR = join(tmpdir(), "health-metrics-chat");
 // The chat's own instructions, then the rules for the app's data that any agent follows.
-const INSTRUCTIONS = ["CHAT.md", "DATA.md"].map((file) => new URL(file, import.meta.url));
+const INSTRUCTIONS = ["CHAT.md", "DATA.md"].map(
+  (file) => new URL(`../prompts/${file}`, import.meta.url),
+);
 // The most a tool result says, so one broad query can't flood the conversation.
 const MAX_RESULT = 50_000;
 // The app's code, which the chat can read and search to explain how the app works things out.
 // Nothing else on disk is readable, including the chat's own sign-in in CLAUDE_CONFIG_DIR.
-const CODE = fileURLToPath(new URL(".", import.meta.url));
+const CODE = fileURLToPath(new URL("..", import.meta.url));
 
 /**
  * A message the user sends, with its id in the session and its photos by their ids in

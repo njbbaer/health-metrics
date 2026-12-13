@@ -1,4 +1,4 @@
-import { createCardio } from "../db.ts";
+import { createCardio } from "../server/db.ts";
 import { expect, test } from "./fixtures.ts";
 import { arrive, box, go, isoDay } from "./helpers.ts";
 

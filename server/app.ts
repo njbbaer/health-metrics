@@ -7,7 +7,7 @@ import { Hono } from "hono";
 import type { Agent } from "./agent.ts";
 import { api } from "./api.ts";
 
-const ROOT = fileURLToPath(new URL(".", import.meta.url));
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const PAGE = `${ROOT}templates/index.html`;
 const ALPINE = `${ROOT}node_modules/alpinejs/dist/module.esm.min.js`;
 const STATIC_URL = /(?<=(?:src|href)=")\/static\/[^"]+/g;

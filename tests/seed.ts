@@ -1,6 +1,12 @@
 import type { DatabaseSync } from "node:sqlite";
-import { createCardio, createEntry, createExercise, createWeighIn, setDayNote } from "../db.ts";
-import type { EntrySet, Kind } from "../schemas.ts";
+import {
+  createCardio,
+  createEntry,
+  createExercise,
+  createWeighIn,
+  setDayNote,
+} from "../server/db.ts";
+import type { EntrySet, Kind } from "../server/schemas.ts";
 import { isoDay } from "./helpers.ts";
 
 const s = (weight: number | null, reps: number): EntrySet => ({ weight, reps, duration: null });

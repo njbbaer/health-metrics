@@ -1,8 +1,14 @@
 import { fileURLToPath } from "node:url";
 import type { SDKMessage, SessionMessage } from "@anthropic-ai/claude-agent-sdk";
 import { expect, test } from "@playwright/test";
-import { type AgentEvent, chatMessages, instructions, options, replyEvents } from "../agent.ts";
-import { openDb } from "../db.ts";
+import {
+  type AgentEvent,
+  chatMessages,
+  instructions,
+  options,
+  replyEvents,
+} from "../server/agent.ts";
+import { openDb } from "../server/db.ts";
 
 const stream = (event: object) => ({ type: "stream_event", event }) as SDKMessage;
 const start = (type: string) => stream({ type: "content_block_start", content_block: { type } });

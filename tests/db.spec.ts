@@ -20,7 +20,7 @@ import {
   updateEntry,
   updateExercise,
   updateWeighIn,
-} from "../db.ts";
+} from "../server/db.ts";
 
 const curl = { name: "Bicep Curl", kind: "weighted", notes: "" } as const;
 const set = (weight: number | null, reps: number) => ({ weight, reps, duration: null });

@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { addTip, getImage, loadData, setImage } from "../db.ts";
+import { addTip, getImage, loadData, setImage } from "../server/db.ts";
 import { expect, test } from "./fixtures.ts";
 import { arrive, box, go, image, ready, setDate } from "./helpers.ts";
 

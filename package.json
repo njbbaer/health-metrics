@@ -20,8 +20,8 @@
   },
   "scripts": {
     "prepare": "git config core.hooksPath .githooks",
-    "dev": "npm run css -- --watch=always & node --watch dev.ts",
-    "start": "node server.ts",
+    "dev": "npm run css -- --watch=always & node --watch server/dev.ts",
+    "start": "node server/main.ts",
     "css": "tailwindcss --input css/app.css --output static/app.css --minify",
     "test": "playwright test",
     "lint": "biome check --write && tsc"

@@ -1,4 +1,4 @@
-import type { Agent, AgentEvent, ChatMessage, UserMessage } from "../agent.ts";
+import type { Agent, AgentEvent, ChatMessage, UserMessage } from "../server/agent.ts";
 
 /** How a reply goes, as the events it gives for the user's message. */
 export type Reply = (message: UserMessage, signal: AbortSignal) => AsyncIterable<AgentEvent>;

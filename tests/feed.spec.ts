@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { createWeighIn, loadData } from "../db.ts";
+import { createWeighIn, loadData } from "../server/db.ts";
 import { expect, test } from "./fixtures.ts";
 import { arrive, dayHeading, go, isoDay, ready, setDate, todaySection } from "./helpers.ts";
 

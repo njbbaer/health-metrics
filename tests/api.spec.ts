@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { createApp } from "../app.ts";
-import { createExercise, openDb } from "../db.ts";
-import type { Kind } from "../schemas.ts";
+import { createApp } from "../server/app.ts";
+import { createExercise, openDb } from "../server/db.ts";
+import type { Kind } from "../server/schemas.ts";
 import { fakeAgent } from "./fake-agent.ts";
 
 /** A client for an app on `db`, a fresh empty database unless given. */

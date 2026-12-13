@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { createApp } from "../app.ts";
-import { openDb } from "../db.ts";
+import { createApp } from "../server/app.ts";
+import { openDb } from "../server/db.ts";
 import { fakeAgent } from "./fake-agent.ts";
 
 const app = createApp(openDb(":memory:"), fakeAgent());

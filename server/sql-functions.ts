@@ -4,11 +4,11 @@
 // with their descriptions.
 
 import type { SQLOutputValue } from "node:sqlite";
+import { cardioTotal } from "../static/cardio.js";
+import { recommendations } from "../static/recommend.js";
+import { MARGIN, trend } from "../static/trend.js";
 import type { Data } from "./db.ts";
 import { day as dayFormat } from "./schemas.ts";
-import { cardioTotal } from "./static/cardio.js";
-import { recommendations } from "./static/recommend.js";
-import { MARGIN, trend } from "./static/trend.js";
 
 export type SqlFunction = {
   name: string;

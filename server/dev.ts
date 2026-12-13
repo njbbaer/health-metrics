@@ -1,6 +1,7 @@
-// Runs the app on dev.db, a local copy of production's database, with a banner saying so.
+// Runs the app on .dev/health.db, a local copy of production's database, with a banner saying so.
 import { execFileSync } from "node:child_process";
-import { existsSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
@@ -8,7 +9,7 @@ import { claudeAgent } from "./agent.ts";
 import { createApp } from "./app.ts";
 import { openDb } from "./db.ts";
 
-const DB = "dev.db";
+const DB = ".dev/health.db";
 const port = Number(process.env.PORT ?? 8765);
 
 // Runs in the production container and writes a consistent copy of its database to stdout.
@@ -32,8 +33,9 @@ function snapshot() {
   );
 }
 
-// Replaces dev.db, which must be closed. A new file means its creation time is when it was copied.
+// Replaces the copy, which must be closed. A new file means its creation time is when it was copied.
 function install(copy: Buffer) {
+  mkdirSync(dirname(DB), { recursive: true });
   for (const suffix of ["-wal", "-shm"]) rmSync(DB + suffix, { force: true });
   writeFileSync(`${DB}.tmp`, copy);
   renameSync(`${DB}.tmp`, DB);

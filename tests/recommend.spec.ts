@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { MuscleWorked } from "../schemas.ts";
+import type { MuscleWorked } from "../server/schemas.ts";
 import { recommendations } from "../static/recommend.js";
 
 const today = "2026-12-07";

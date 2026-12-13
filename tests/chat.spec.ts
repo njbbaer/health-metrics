@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
-import { createApp } from "../app.ts";
-import { openDb } from "../db.ts";
+import { createApp } from "../server/app.ts";
+import { openDb } from "../server/db.ts";
 import { fakeAgent } from "./fake-agent.ts";
 import { expect, test } from "./fixtures.ts";
 import { arrive, go, ready } from "./helpers.ts";

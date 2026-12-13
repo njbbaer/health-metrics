@@ -5,4 +5,4 @@ static/app.css
 test-results
 playwright-report
 health.db*
-dev.db*
+.dev

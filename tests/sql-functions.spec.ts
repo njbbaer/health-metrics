@@ -7,7 +7,7 @@ import {
   loadData,
   openDb,
   runSql,
-} from "../db.ts";
+} from "../server/db.ts";
 import { recommendations } from "../static/recommend.js";
 import { MARGIN, trend } from "../static/trend.js";
 

@@ -17,7 +17,7 @@ import type {
 } from "./schemas.ts";
 import { SQL_FUNCTIONS } from "./sql-functions.ts";
 
-const MIGRATIONS = new URL("migrations/", import.meta.url);
+const MIGRATIONS = new URL("../migrations/", import.meta.url);
 const SQLITE_CONSTRAINT_UNIQUE = 2067;
 
 export type Data = {

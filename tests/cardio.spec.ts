@@ -39,7 +39,7 @@ test("calories rise smoothly with treadmill speed, through the switch from walki
 });
 
 test("climbing costs the lift of each step, at the weight of the nearest weigh-in", () => {
-  // 10 minutes at level 8, 66 steps a minute, 0.2032 m each, at 1.8 ml of oxygen per kg per m.
+  // 10 minutes at level 8, 66 steps a minute, 0.2032 m each, at 2.0 ml of oxygen per kg per m.
   const session = {
     machine: "stairstepper",
     day: "2026-12-12",
@@ -51,7 +51,7 @@ test("climbing costs the lift of each step, at the weight of the nearest weigh-i
     weighIn("2026-12-10", 200),
     weighIn("2026-12-20", 190),
   ];
-  const expected = 1.8 * 66 * 0.2032 * 200 * 0.45359237 * 10 * 0.005;
+  const expected = 2.0 * 66 * 0.2032 * 200 * 0.45359237 * 10 * 0.005;
   expect(cardioTotals(session, weighIns).calories).toBeCloseTo(expected);
   expect(cardioTotals(session, []).calories).toBeNull();
 });

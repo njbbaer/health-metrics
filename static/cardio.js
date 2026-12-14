@@ -8,8 +8,9 @@ const STEPS_PER_MINUTE = [
 ];
 // The ClimbMill's riser in meters, 8 in on Matrix's Endurance and Performance models.
 const RISER = 0.2032;
-// Oxygen to lift a kg one meter, in ml, from ACSM. Measured stair climbing fits it.
-const LIFT = 1.8;
+// Oxygen to climb one meter per kg, in ml, from Holland 1990's stepmill equation. Measured
+// stepmill and escalator climbing land within 10% of it.
+const LIFT = 2.0;
 // Resting oxygen use, 1 MET.
 const REST = 3.5;
 // Calories per ml of oxygen, and the watts per kg that 1 ml per kg per minute supplies.

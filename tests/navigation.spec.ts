@@ -48,6 +48,23 @@ test("the browser's back flashes Save too", async ({ page }) => {
   await arrive(page, "/");
 });
 
+test("after a deploy, changing screens loads the page fresh", async ({ page }) => {
+  await go(page, "/");
+  await page.evaluate(() => Object.assign(window, { oldPage: true }));
+  // A deploy restarts the server, which stamps its replies with a new version.
+  await page.route("**/api/**", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, headers: { ...response.headers(), "app-version": "new" } });
+  });
+  const refreshed = page.waitForResponse("**/api/data");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await refreshed;
+  await page.getByRole("link", { name: "Add" }).click();
+  await arrive(page, "/new");
+  await ready(page);
+  expect(await page.evaluate(() => "oldPage" in window)).toBe(false);
+});
+
 test("back after save leaves the app", async ({ page }) => {
   await openLatPulldownFromFeed(page);
   await fillFirstSet(page);

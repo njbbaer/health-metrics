@@ -10,6 +10,14 @@ test("the app page is checked on every load", async () => {
   expect(response.headers.get("cache-control")).toBe("no-cache");
 });
 
+test("the page and API replies carry the same version, so an open page can tell it's old", async () => {
+  const page = await (await app.request("/")).text();
+  const version = page.match(/<meta name="app-version" content="([^"]+)">/)?.[1];
+  expect(version).toMatch(/^[0-9a-z]+$/);
+  const response = await app.request("/api/data");
+  expect(response.headers.get("app-version")).toBe(version);
+});
+
 test("static files have fingerprinted URLs and are kept for a year", async () => {
   const page = await (await app.request("/")).text();
   const urls = page.match(/(?<=(?:src|href)=")\/static\/[^"]+/g) ?? [];

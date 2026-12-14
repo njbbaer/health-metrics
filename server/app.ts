@@ -11,10 +11,16 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const PAGE = `${ROOT}templates/index.html`;
 const ALPINE = `${ROOT}node_modules/alpinejs/dist/module.esm.min.js`;
 const STATIC_URL = /(?<=(?:src|href)=")\/static\/[^"]+/g;
+// Changes on every restart, and so every deploy, so an open page can tell its code is old.
+const VERSION = Date.now().toString(36);
 
 export function createApp(db: DatabaseSync, agent: Agent) {
   const app = new Hono();
 
+  app.use("/api/*", async (c, next) => {
+    await next();
+    c.header("App-Version", VERSION);
+  });
   app.route("/api", api(db, agent));
 
   // A URL with a fingerprint always serves the same content, so browsers can keep it for a year.
@@ -47,7 +53,9 @@ async function appPage() {
   const fingerprints = new Map(
     await Promise.all([...urls].map(async (url) => [url, await fingerprint(url)] as const)),
   );
-  return page.replace(STATIC_URL, (url) => `${url}?v=${fingerprints.get(url)}`);
+  return page
+    .replace(STATIC_URL, (url) => `${url}?v=${fingerprints.get(url)}`)
+    .replace("{{version}}", VERSION);
 }
 
 async function fingerprint(url: string) {

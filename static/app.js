@@ -1,7 +1,7 @@
 // Alpine components for the app's screens.
 
 import Alpine from "./alpine.js";
-import { problem, request } from "./api.js";
+import { outdated, problem, request } from "./api.js";
 import { intervalLengths } from "./cardio.js";
 import {
   agoLabel,
@@ -902,6 +902,8 @@ function app() {
         event.intercept({
           scroll: "manual",
           handler: async () => {
+            // After a deploy, changing screens loads the page fresh, with the new code.
+            if (outdated) return location.reload();
             // A deleted or unknown record shows the feed instead.
             if (isMissing(route)) {
               this.route = FEED;

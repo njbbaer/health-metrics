@@ -7,6 +7,11 @@ export class ApiError extends Error {
   }
 }
 
+const VERSION = document.querySelector('meta[name="app-version"]').content;
+
+// Whether the server has restarted, as on a deploy, since this page loaded.
+export let outdated = false;
+
 // A body is sent as JSON, except an image or a form, which is sent as is with its own type.
 export async function request(method, path, body) {
   const json = body !== undefined && !(body instanceof Blob) && !(body instanceof FormData);
@@ -15,6 +20,8 @@ export async function request(method, path, body) {
     headers: json ? { "Content-Type": "application/json" } : undefined,
     body: json ? JSON.stringify(body) : body,
   });
+  const version = response.headers.get("App-Version");
+  if (version && version !== VERSION) outdated = true;
   if (!response.ok) {
     const { error } = await response.json().catch(() => ({ error: response.statusText }));
     throw new ApiError(response.status, error);

@@ -30,9 +30,11 @@ A hidden exercise is left out of the add screen, its search, and recommendations
 
 ## Memories
 
-A row in `memories` is something lasting the user told the chat about themselves, like their height, or about how it should act, like using simpler terms. Leave out what the app's data already records, like weight.
+A row in `memories` is a fact about the user for the chat to keep in mind in later conversations. Leave out what the app's data already records and what matters only today.
 
-Give a memory a `day` when the time since or until it matters, like a birthdate, an injury, or the start of a pregnancy, 280 days before the due date. Leave the date out of its text.
+Other things the user wants kept belong elsewhere. A detail of an exercise's machine or setup goes in `exercises.notes`. A temporary reminder for when they log an exercise goes in `tips`. Something about one entry, cardio session, or weigh-in goes in its `notes`, and something about a whole day goes in `day_notes`.
+
+Write each memory as one short declarative fact. When the time since or until a date matters, put the date in `day`, not in the text. Date a pregnancy from its start, 280 days before its due date.
 
 ## Muscles
 

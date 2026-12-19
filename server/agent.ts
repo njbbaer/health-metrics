@@ -213,7 +213,7 @@ export function instructions(db: DatabaseSync, today = localDay()) {
     "## Today",
     `${weekday}, ${today}.`,
     "## Memories",
-    "What the user wanted you to remember, from `memories`. One with a `day` starts with it and how long ago or until it is.",
+    "What you know about the user, from `memories`. A memory with a `day` starts with that date and how long ago or until it is.",
     memoryList(db, today),
   ].join("\n\n");
 }
@@ -274,7 +274,8 @@ const TOOL_STATUS: Record<string, string> = {
 function toolStatus(name: string, input: unknown) {
   if (name === "mcp__app__sql") {
     const { sql } = input as { sql: string };
-    return /^\s*(select|with)\b/i.test(sql) ? "Looking at your data" : "Changing your data";
+    if (/^\s*(select|with)\b/i.test(sql)) return "Looking at your data";
+    return /\bmemories\b/i.test(sql) ? "Updating memories" : "Changing your data";
   }
   return TOOL_STATUS[name] ?? "Working";
 }

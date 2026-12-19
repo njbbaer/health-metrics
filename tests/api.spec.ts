@@ -85,6 +85,7 @@ test("exercise names must be unique and non-empty", async () => {
       kind: "weighted",
       notes: "Neutral grip",
       minutesPerSet: 2,
+      hidden: false,
       icon: null,
       photo: null,
       tips: [],

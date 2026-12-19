@@ -94,6 +94,19 @@ test("what's been done today leaves the list until searched for", async ({ page 
   await expect(found).toContainText("Today");
 });
 
+test("a hidden exercise leaves the add screen and its search, but keeps its history", async ({
+  page,
+  db,
+}) => {
+  db.exec("UPDATE exercises SET hidden = 1 WHERE name = 'Bicep Curl'");
+  await go(page, "/new");
+  expect(await addNames(page)).not.toContain("Bicep Curl");
+  await page.getByPlaceholder("Search").fill("curl");
+  await expect(page.locator("main:visible .list-row:visible")).toHaveCount(0);
+  await go(page, "/");
+  await expect(page.getByRole("link", { name: /Bicep Curl/ }).first()).toBeVisible();
+});
+
 test("log cardio and a weigh-in", async ({ page }) => {
   await go(page, "/cardio/new?machine=stairstepper");
   await fillStairstepper(page);

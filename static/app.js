@@ -181,16 +181,19 @@ function addPage() {
   const db = getData();
   const entriesByExercise = Map.groupBy(db.entries, (e) => e.exerciseId);
   const recommended = new Map(recommendations(db, isoDay(0)).exercises.map((r) => [r.id, r]));
-  const exercises = db.exercises.map((ex) => ({
-    key: `e${ex.id}`,
-    name: ex.name,
-    href: `/entries/new?exercise=${ex.id}`,
-    icon: ex.icon,
-    glyph: "dumbbell",
-    score: recommended.get(ex.id).score,
-    pills: recommended.get(ex.id).pills,
-    ...recency(newest(entriesByExercise.get(ex.id) ?? [])),
-  }));
+  // Hidden exercises are left out, even from search.
+  const exercises = db.exercises
+    .filter((ex) => !ex.hidden)
+    .map((ex) => ({
+      key: `e${ex.id}`,
+      name: ex.name,
+      href: `/entries/new?exercise=${ex.id}`,
+      icon: ex.icon,
+      glyph: "dumbbell",
+      score: recommended.get(ex.id).score,
+      pills: recommended.get(ex.id).pills,
+      ...recency(newest(entriesByExercise.get(ex.id) ?? [])),
+    }));
   // Cardio and weigh-ins have a row of their own at the top, in fixed places.
   const others = [
     ...Object.entries(MACHINES).map(([machine, name]) => ({

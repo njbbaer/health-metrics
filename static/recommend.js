@@ -17,6 +17,7 @@ const PILL_FRACTION = 0.75;
 /**
  * What the add screen recommends on `today`: exercises best first with their scores and pills, the
  * unscored last, and muscles by priority with their recent sets and whether they're highlighted.
+ * Hidden exercises are left out, though their sets still count.
  */
 export function recommendations(db, today) {
   const recent = recentSets(db, today);
@@ -27,9 +28,10 @@ export function recommendations(db, today) {
   const names = new Map(db.muscles.map((m) => [m.id, m.name]));
   const doneToday = new Set(db.entries.filter((e) => e.day === today).map((e) => e.exerciseId));
   const isPill = (m) => m.fraction >= PILL_FRACTION;
+  const listed = db.exercises.filter((e) => !e.hidden);
   // Only muscles that show as a pill somewhere can be highlighted.
   const shown = [
-    ...new Set(db.exercises.flatMap((e) => e.muscles.filter(isPill).map((m) => m.muscleId))),
+    ...new Set(listed.flatMap((e) => e.muscles.filter(isPill).map((m) => m.muscleId))),
   ];
   const cutoff = STANDOUT * median(shown.map((id) => priority.get(id)));
   const highlighted = new Set(shown.filter((id) => priority.get(id) >= cutoff));
@@ -39,7 +41,7 @@ export function recommendations(db, today) {
     const set = exercise.muscles.reduce((sum, m) => sum + m.fraction * priority.get(m.muscleId), 0);
     return set / exercise.minutesPerSet;
   };
-  const exercises = db.exercises.map((e) => ({
+  const exercises = listed.map((e) => ({
     id: e.id,
     name: e.name,
     score: score(e),

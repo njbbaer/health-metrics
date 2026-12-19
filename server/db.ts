@@ -116,7 +116,7 @@ function firstStatement(db: DatabaseSync, sql: string) {
 // Columns get the frontend's names, and missing notes come back as "". An exercise's tips and
 // muscles, an entry's sets, and a session's intervals come back in order as JSON arrays.
 const EXERCISE = `SELECT id, name, kind, coalesce(notes, '') AS notes,
-  minutes_per_set AS minutesPerSet,
+  minutes_per_set AS minutesPerSet, hidden,
   (SELECT created_at FROM exercise_images WHERE exercise_id = exercises.id AND kind = 'icon') AS icon,
   (SELECT created_at FROM exercise_images WHERE exercise_id = exercises.id AND kind = 'photo') AS photo,
   (SELECT json_group_array(json_object('id', tips.id, 'text', tips.text) ORDER BY tips.id)
@@ -141,9 +141,10 @@ const WEIGH_IN = `SELECT id, day, weight_lb AS weight, coalesce(notes, '') AS no
 
 type Row = Record<string, SQLOutputValue>;
 
-function toExercise({ tips, muscles, ...exercise }: Row) {
+function toExercise({ hidden, tips, muscles, ...exercise }: Row) {
   return withImageUrls({
     ...exercise,
+    hidden: hidden === 1,
     tips: JSON.parse(tips as string),
     muscles: JSON.parse(muscles as string),
   } as Exercise);

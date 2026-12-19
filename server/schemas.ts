@@ -89,6 +89,7 @@ export type MuscleWorked = { muscleId: number; fraction: number };
 export type Exercise = ExerciseInput & {
   id: number;
   minutesPerSet: number;
+  hidden: boolean;
   icon: string | null;
   photo: string | null;
   tips: Tip[];

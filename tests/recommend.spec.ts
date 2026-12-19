@@ -73,6 +73,28 @@ test("an exercise scores by the priorities of the muscles it works, per minute",
   );
 });
 
+test("a hidden exercise isn't listed and its pills don't count, but its sets still do", () => {
+  const db = {
+    muscles: [muscle(1), muscle(2)],
+    exercises: [
+      exercise(1, [[1, 1]]),
+      {
+        ...exercise(2, [
+          [1, 1],
+          [2, 1],
+        ]),
+        hidden: true,
+      },
+    ],
+    entries: [entry(1, today, 4), entry(2, "2026-11-30", 2)],
+  };
+  const ids = recommendations(db, today).exercises.map((e: { id: number }) => e.id);
+  expect(ids).toEqual([1]);
+  expect(muscleOn(db, today, 1)?.recentSets).toBeCloseTo(4 + 2 * Math.exp(-1));
+  // M2 is far behind, but shows as a pill only on the hidden exercise.
+  expect(muscleOn(db, today, 2)?.highlighted).toBe(false);
+});
+
 test("exercises come best first with unscored ones last, and muscles by priority", () => {
   const db = {
     muscles: [muscle(1), muscle(2, 2), muscle(3, 0.5)],

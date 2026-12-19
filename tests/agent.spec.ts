@@ -4,7 +4,6 @@ import { expect, test } from "@playwright/test";
 import {
   type AgentEvent,
   chatMessages,
-  howLong,
   instructions,
   options,
   replyEvents,
@@ -98,21 +97,6 @@ test("the chat's instructions end with the schema, the SQL functions, where the 
     /## Memories\n\n.+\n\n- 1990-05-02, 36 years ago: Born\n- Is 5'4"\n- 2026-07-08, 23 weeks 2 days ago: Pregnancy began$/,
   );
   expect(() => db.exec("INSERT INTO memories (text, day) VALUES ('Born', 'May 2')")).toThrow();
-});
-
-test("how long ago or until a day is counts years once it's been a year, else weeks and days", () => {
-  const today = "2026-12-18";
-  expect(howLong("1990-05-02", today)).toBe("36 years ago");
-  expect(howLong("1990-12-19", today)).toBe("35 years ago");
-  expect(howLong("2025-12-18", today)).toBe("1 year ago");
-  expect(howLong("2025-12-19", today)).toBe("52 weeks ago");
-  expect(howLong("2026-07-08", today)).toBe("23 weeks 2 days ago");
-  expect(howLong("2026-12-04", today)).toBe("2 weeks ago");
-  expect(howLong("2026-12-10", today)).toBe("1 week 1 day ago");
-  expect(howLong("2026-12-17", today)).toBe("1 day ago");
-  expect(howLong(today, today)).toBe("today");
-  expect(howLong("2027-03-01", today)).toBe("in 10 weeks 3 days");
-  expect(howLong("2028-01-01", today)).toBe("in 1 year");
 });
 
 test("the chat can read the app's code outside node_modules, and no other files", () => {

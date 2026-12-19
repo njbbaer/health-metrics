@@ -20,6 +20,11 @@ export function dbPath(dir: string, name: string) {
   return join(dir, `${name}.db`);
 }
 
+/** A person's name as it's shown, capitalized. */
+export function displayName(name: string) {
+  return name[0].toUpperCase() + name.slice(1);
+}
+
 type Fetch = Hono["fetch"];
 
 /** Sends each request to the app of the person who signed in, and turns away anyone else. */

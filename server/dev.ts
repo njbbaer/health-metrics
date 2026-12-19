@@ -9,7 +9,7 @@ import { getCookie } from "hono/cookie";
 import { claudeAgent } from "./agent.ts";
 import { createApp } from "./app.ts";
 import { openDb } from "./db.ts";
-import { dbPath } from "./people.ts";
+import { dbPath, displayName } from "./people.ts";
 
 const DIR = ".dev";
 // The people's names in production's order, so the first is who the app is for until switched.
@@ -84,16 +84,13 @@ function ago(date: Date) {
   return format.format(-Math.floor(minutes / (24 * 60)), "day");
 }
 
-// A person's name as it's shown, capitalized.
-const shown = (name: string) => name[0].toUpperCase() + name.slice(1);
-
 function banner(current: string) {
   const copied = ago(statSync(dbPath(DIR, current)).birthtime);
   const switches = [...people.keys()]
     .filter((name) => name !== current)
     .map((name) => {
       const pick = `document.cookie = "${COOKIE}=${name}; path=/; max-age=31536000"; location.reload()`;
-      return `<button class="btn btn-sm btn-neutral" onclick='${pick}'>Switch to ${shown(name)}</button>`;
+      return `<button class="btn btn-sm btn-neutral" onclick='${pick}'>Switch to ${displayName(name)}</button>`;
     })
     .join("");
   const reset = `this.disabled = true; this.textContent = "Resetting…";
@@ -102,7 +99,7 @@ function banner(current: string) {
       .catch(() => { this.textContent = "Reset failed"; })`;
   return `
     <div style="display: flex; align-items: center; gap: 0.75rem; padding: 0.375rem 1rem; background: var(--color-warning); color: var(--color-warning-content); font-size: 0.875rem">
-      <span style="flex: 1"><b>Dev</b> · ${shown(current)} · Copied from production ${copied}</span>
+      <span style="flex: 1"><b>Dev</b> · ${displayName(current)} · Copied from production ${copied}</span>
       ${switches}
       <button class="btn btn-sm btn-neutral" onclick='${reset}'>Reset</button>
     </div>

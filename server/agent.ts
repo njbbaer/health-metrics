@@ -23,6 +23,7 @@ import {
 } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 import { blobSizes, getChatPhoto, getImage, runSql } from "./db.ts";
+import { localDay, memoryList } from "./memories.ts";
 import { SQL_FUNCTIONS } from "./sql-functions.ts";
 
 // The chat's own instructions, then the rules for the app's data that any agent follows.
@@ -187,7 +188,7 @@ export function options(db: DatabaseSync, dir: string): Options {
 // The chat's instructions, which end with the database's current schema, read from SQLite itself
 // so it's always up to date, the functions the app adds to SQL, where its code is, today's date,
 // and the user's memories.
-export function instructions(db: DatabaseSync, today = new Date().toLocaleDateString("en-CA")) {
+export function instructions(db: DatabaseSync, today = localDay()) {
   const schema = db
     .prepare(
       "SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY rowid",
@@ -199,9 +200,6 @@ export function instructions(db: DatabaseSync, today = new Date().toLocaleDateSt
   const functions = SQL_FUNCTIONS.map(
     (f) => `- \`${f.name}(${f.args.join(", ")})\`: ${f.description}`,
   ).join("\n");
-  const memories = (db.prepare("SELECT day, text FROM memories ORDER BY id").all() as Memory[])
-    .map(({ day, text }) => (day ? `- ${day}, ${howLong(day, today)}: ${text}` : `- ${text}`))
-    .join("\n");
   const weekday = new Date(`${today}T12:00:00`).toLocaleDateString("en-US", { weekday: "long" });
   return [
     rules,
@@ -216,31 +214,8 @@ export function instructions(db: DatabaseSync, today = new Date().toLocaleDateSt
     `${weekday}, ${today}.`,
     "## Memories",
     "What the user wanted you to remember, from `memories`. One with a `day` starts with it and how long ago or until it is.",
-    memories || "None yet.",
+    memoryList(db, today),
   ].join("\n\n");
-}
-
-type Memory = { day: string | null; text: string };
-
-/**
- * How long ago or until `day` is from `today`, in whole years once that's a year or more, or else
- * in weeks and days.
- */
-export function howLong(day: string, today: string) {
-  if (day === today) return "today";
-  const [from, to] = day < today ? [day, today] : [today, day];
-  const years =
-    Number(to.slice(0, 4)) - Number(from.slice(0, 4)) - Number(to.slice(5) < from.slice(5));
-  const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;
-  const span = years
-    ? count(years, "year")
-    : [count(Math.floor(days / 7), "week"), count(days % 7, "day")].filter(Boolean).join(" ");
-  return day < today ? `${span} ago` : `in ${span}`;
-}
-
-// A count of a unit, like "2 weeks", or nothing for none.
-function count(n: number, unit: string) {
-  return n ? `${n} ${unit}${n === 1 ? "" : "s"}` : "";
 }
 
 function appTools(db: DatabaseSync) {

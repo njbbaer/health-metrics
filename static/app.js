@@ -25,6 +25,7 @@ import {
   trendParts,
   weighInParts,
 } from "./data.js";
+import { Marked } from "./marked.js";
 import { recommendations } from "./recommend.js";
 import {
   FEED,
@@ -690,6 +691,24 @@ function weighInPage(route) {
 // The server pings the chat's stream every 5 seconds, so one that's quiet for longer has dropped.
 const QUIET_MS = 10_000;
 
+const escapeHtml = (text) =>
+  text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+// A reply's Markdown as HTML. Raw HTML shows as text and images as their descriptions, since a
+// reply can quote a web page. Links open outside the app.
+const replyMarkdown = new Marked({
+  breaks: true,
+  renderer: {
+    html: ({ text }) => escapeHtml(text),
+    image: ({ text }) => escapeHtml(text),
+    link({ href, tokens }) {
+      const text = this.parser.parseInline(tokens);
+      if (!/^https?:\/\//i.test(href)) return text;
+      return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener">${text}</a>`;
+    },
+  },
+});
+
 // The chat with Claude. The server keeps the conversation, replying even with the screen closed, so
 // the screen follows its copy. Data reloads after each reply, since a reply can change it.
 function chatPage() {
@@ -773,6 +792,9 @@ function chatPage() {
     follow(change) {
       change();
       if (pinned) this.$nextTick(scrollToEnd);
+    },
+    markdown(text) {
+      return replyMarkdown.parse(text);
     },
     async photosChosen(event) {
       const files = [...event.target.files];

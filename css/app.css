@@ -35,3 +35,32 @@ input[type="number"]::-webkit-outer-spin-button {
 input[type="number"] {
   appearance: textfield;
 }
+
+/* Claude's replies, rendered from Markdown. */
+.reply {
+  & > * + *,
+  & li > * + * {
+    margin-top: 0.75em;
+  }
+  & li + li,
+  & li > :is(ul, ol) {
+    margin-top: 0.25em;
+  }
+  & ul {
+    list-style: disc;
+    padding-inline-start: 1.25em;
+  }
+  & ol {
+    list-style: decimal;
+    padding-inline-start: 1.5em;
+  }
+  & :is(h1, h2, h3, h4, h5, h6) {
+    font-weight: 600;
+  }
+  & a {
+    text-decoration: underline;
+  }
+  & pre {
+    overflow-x: auto;
+  }
+}

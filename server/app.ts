@@ -9,7 +9,11 @@ import { api } from "./api.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const PAGE = `${ROOT}templates/index.html`;
-const ALPINE = `${ROOT}node_modules/alpinejs/dist/module.esm.min.js`;
+// Packages' browser builds, served as if they were the app's own modules.
+const PACKAGES: Record<string, string> = {
+  "/static/alpine.js": `${ROOT}node_modules/alpinejs/dist/module.esm.min.js`,
+  "/static/marked.js": `${ROOT}node_modules/marked/lib/marked.esm.js`,
+};
 const STATIC_URL = /(?<=(?:src|href)=")\/static\/[^"]+/g;
 // Changes on every restart, and so every deploy, so an open page can tell its code is old.
 const VERSION = Date.now().toString(36);
@@ -33,7 +37,7 @@ export function createApp(db: DatabaseSync, agent: Agent) {
       );
     }
   });
-  app.get("/static/alpine.js", serveStatic({ path: ALPINE }));
+  for (const [url, path] of Object.entries(PACKAGES)) app.get(url, serveStatic({ path }));
   app.use("/static/*", serveStatic({ root: ROOT }));
   app.get("/static/*", (c) => c.notFound());
 
@@ -59,7 +63,7 @@ async function appPage() {
 }
 
 async function fingerprint(url: string) {
-  const file = url === "/static/alpine.js" ? ALPINE : ROOT + url.slice(1);
+  const file = PACKAGES[url] ?? ROOT + url.slice(1);
   return createHash("sha256")
     .update(await readFile(file))
     .digest("hex")

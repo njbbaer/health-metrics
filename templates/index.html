@@ -167,7 +167,12 @@
                         <img :src="`/api/chat/photos/${id}`" alt="Photo" class="max-h-60 max-w-[85%] rounded-box" @contextmenu="i === lastSent && edit($event)">
                       </template>
                     </div>
-                    <p x-show="message.text" class="whitespace-pre-wrap break-words" :class="message.role === 'user' && 'ml-auto w-fit max-w-[85%] rounded-box bg-base-200 px-4 py-2'" x-text="message.text" @contextmenu="i === lastSent && edit($event)"></p>
+                    <template x-if="message.role === 'user'">
+                      <p x-show="message.text" class="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-box bg-base-200 px-4 py-2" x-text="message.text" @contextmenu="i === lastSent && edit($event)"></p>
+                    </template>
+                    <template x-if="message.role === 'assistant'">
+                      <div class="reply break-words" x-html="markdown(message.text)"></div>
+                    </template>
                   </div>
                 </template>
                 <div x-show="busy && status" class="flex items-center gap-2 text-base-content/75">

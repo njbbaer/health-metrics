@@ -109,6 +109,30 @@ test("stopping a reply keeps what it wrote", async ({ page, agent }) => {
   await expect(messages(page)).toHaveText(["Find research", "Looking into it"]);
 });
 
+test("a reply's Markdown is formatted, but not its HTML or images", async ({ page, agent }) => {
+  agent.replies.push(async function* () {
+    yield {
+      type: "text",
+      text: [
+        "Two options:",
+        "",
+        "- **Squat** for quads",
+        "- Hip thrust for glutes",
+        "",
+        '<img src="/x"> ![chart](https://example.com/c.png) [run](javascript:alert(1)) [paper](https://example.com/p)',
+      ].join("\n"),
+    };
+  });
+  await go(page, "/chat");
+  await send(page, "Leg day?");
+  await expect(page.getByRole("listitem")).toHaveText(["Squat for quads", "Hip thrust for glutes"]);
+  await expect(page.locator("main:visible strong")).toHaveText("Squat");
+  await expect(messages(page).last()).toHaveText('<img src="/x"> chart run paper');
+  await expect(page.locator("main:visible img")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "run" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "paper" })).toHaveAttribute("target", "_blank");
+});
+
 test("a reply is followed only while the chat is scrolled to its end", async ({ page, agent }) => {
   const chunks = [1, 2, 3].map(() => Promise.withResolvers<string>());
   agent.replies.push(async function* () {

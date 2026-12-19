@@ -25,15 +25,16 @@ const exerciseOn = (db: Db, day: string, id: number) =>
 const muscleOn = (db: Db, day: string, id: number) =>
   recommendations(db, day).muscles.find((m: { id: number }) => m.id === id);
 
-test("a muscle's priority is its importance over its recent sets plus 2", () => {
+test("a muscle's priority is 1 over 0.25 plus its recent sets per share", () => {
   const db = {
-    muscles: [muscle(1, 1.5), muscle(2)],
+    // Shares are importance over the average, here 1.5 and 0.5.
+    muscles: [muscle(1, 3), muscle(2)],
     exercises: [exercise(1, [[1, 1]]), exercise(2, [[2, 0.5]])],
     // A set fades by a factor of e each week.
     entries: [entry(1, today, 4), entry(1, "2026-11-30", 2), entry(2, today, 4)],
   };
-  expect(muscleOn(db, today, 1)?.priority).toBeCloseTo(1.5 / (4 + 2 * Math.exp(-1) + 2));
-  expect(muscleOn(db, today, 2)?.priority).toBeCloseTo(1 / (0.5 * 4 + 2));
+  expect(muscleOn(db, today, 1)?.priority).toBeCloseTo(1 / ((4 + 2 * Math.exp(-1)) / 1.5 + 0.25));
+  expect(muscleOn(db, today, 2)?.priority).toBeCloseTo(1 / ((0.5 * 4) / 0.5 + 0.25));
 });
 
 test("a muscle's recent sets are those up to the day, faded and counted by fraction", () => {
@@ -56,36 +57,48 @@ test("an exercise scores by the priorities of the muscles it works, per minute",
     ],
     entries: [] as ReturnType<typeof entry>[],
   };
-  // After a break, the more important muscle comes first. A set of the second takes 2 minutes.
-  // An exercise that works no muscles isn't scored.
-  expect(exerciseOn(db, today, 1)?.score).toBeCloseTo(1.5 / 2);
-  expect(exerciseOn(db, today, 2)?.score).toBeCloseTo(0.5 / 2 / 2);
+  // With nothing trained, every muscle is as far from its share. A set of the second takes 2
+  // minutes. An exercise that works no muscles isn't scored.
+  expect(exerciseOn(db, today, 1)?.score).toBeCloseTo(1 / 0.25);
+  expect(exerciseOn(db, today, 2)?.score).toBeCloseTo(1 / 0.25 / 2);
   expect(exerciseOn(db, today, 4)?.score).toBeNull();
 
   // Training a muscle lowers every exercise that works it, by how much each works it. An exercise
   // done today isn't scored again until tomorrow.
   db.entries.push(entry(1, today, 4));
   expect(exerciseOn(db, today, 1)?.score).toBeNull();
-  expect(exerciseOn(db, today, 3)?.score).toBeCloseTo(0.5 * (1.5 / (4 + 2)));
-  expect(exerciseOn(db, "2026-12-08", 1)?.score).toBeCloseTo(1.5 / (4 * Math.exp(-1 / 7) + 2));
+  expect(exerciseOn(db, today, 3)?.score).toBeCloseTo(0.5 / (4 / 1.5 + 0.25));
+  expect(exerciseOn(db, "2026-12-08", 1)?.score).toBeCloseTo(
+    1 / ((4 * Math.exp(-1 / 7)) / 1.5 + 0.25),
+  );
 });
 
 test("exercises come best first with unscored ones last, and muscles by priority", () => {
   const db = {
     muscles: [muscle(1), muscle(2, 2), muscle(3, 0.5)],
-    exercises: [exercise(1, []), exercise(2, [[1, 1]]), exercise(3, [[2, 1]]), exercise(4, [])],
-    entries: [] as ReturnType<typeof entry>[],
+    exercises: [
+      exercise(1, []),
+      exercise(2, [[1, 1]]),
+      exercise(3, [[2, 1]]),
+      exercise(4, []),
+      exercise(
+        5,
+        [1, 2, 3].map((id): [number, number] => [id, 1]),
+      ),
+    ],
+    // Trained equally, the more important muscle is further from its share.
+    entries: [entry(5, today, 2)],
   };
   const { exercises, muscles } = recommendations(db, today);
   const ids = (records: { id: number }[]) => records.map((r) => r.id);
-  expect(ids(exercises)).toEqual([3, 2, 1, 4]);
+  expect(ids(exercises)).toEqual([3, 2, 1, 4, 5]);
   expect(ids(muscles)).toEqual([2, 1, 3]);
 });
 
 test("pills show the muscles worked at least 0.75, highlighting those 1.5 times the median", () => {
   const db = {
-    // With nothing trained, priorities follow importance, and the median is M3's to M5's. M2 is
-    // above it but doesn't stand out. M6 stands out most but never shows as a pill.
+    // Trained equally, priorities follow importance, and the median is M3's to M5's. M2 is above it
+    // but doesn't stand out. M6 stands out most but never shows as a pill.
     muscles: [muscle(1, 2), muscle(2, 1.4), muscle(3), muscle(4), muscle(5), muscle(6, 4)],
     exercises: [
       exercise(1, [
@@ -94,8 +107,12 @@ test("pills show the muscles worked at least 0.75, highlighting those 1.5 times 
         [6, 0.5],
       ]),
       ...[3, 4, 5].map((id) => exercise(id - 1, [[id, 1]])),
+      exercise(
+        5,
+        [1, 2, 3, 4, 5, 6].map((id): [number, number] => [id, 0.5]),
+      ),
     ],
-    entries: [] as ReturnType<typeof entry>[],
+    entries: [entry(5, today, 4)],
   };
   expect(exerciseOn(db, today, 1)?.pills).toEqual([
     { name: "M1", highlighted: true },

@@ -38,8 +38,8 @@ async function addNames(page: Page) {
 const RECOMMENDED = [
   "Leg Press",
   "Incline DB Press",
-  "Lat Pulldown",
   "Leg Extension",
+  "Lat Pulldown",
   "Bicep Curl",
 ];
 

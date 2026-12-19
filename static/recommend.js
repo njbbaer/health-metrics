@@ -1,13 +1,14 @@
-// Scores exercises by how much a minute of each would help. A muscle's priority is its importance
-// over its recent sets plus K, so each set helps less than the last. An exercise's score sums its
-// muscles' priorities, each times how much a set counts for it, per minute. Days are local dates.
+// Scores exercises by how much a minute of each would help. A muscle's priority is 1 over K plus its
+// recent sets per share, its importance over the average, so every muscle tends to its share at any
+// volume. An exercise's score sums its muscles' priorities, each times how much a set counts for
+// it, per minute. Days are local dates.
 
 // A set counts for less as it ages, falling by a factor of e every 7 days, a half-life of about 5
 // days. A muscle trained n sets a week then holds near n recent sets.
 const FADE_DAYS = 7;
-// Fits the diminishing returns to the square-root curve of muscle growth against weekly sets in
-// Pelland et al. 2025, over 0 to 20 sets.
-const K = 2;
+// Recent sets per share every muscle counts as having. Small next to what light training leaves,
+// and large next to what's left after a long break, which then barely matters.
+const K = 0.25;
 // A muscle is highlighted at this many times the median priority of the muscles shown as pills.
 const STANDOUT = 1.5;
 // The least a muscle can be worked and still show as a pill.
@@ -19,7 +20,10 @@ const PILL_FRACTION = 0.75;
  */
 export function recommendations(db, today) {
   const recent = recentSets(db, today);
-  const priority = new Map(db.muscles.map((m) => [m.id, m.importance / (recent.get(m.id) + K)]));
+  const meanImportance = db.muscles.reduce((sum, m) => sum + m.importance, 0) / db.muscles.length;
+  const priority = new Map(
+    db.muscles.map((m) => [m.id, 1 / (recent.get(m.id) / (m.importance / meanImportance) + K)]),
+  );
   const names = new Map(db.muscles.map((m) => [m.id, m.name]));
   const doneToday = new Set(db.entries.filter((e) => e.day === today).map((e) => e.exerciseId));
   const isPill = (m) => m.fraction >= PILL_FRACTION;

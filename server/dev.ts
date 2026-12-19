@@ -93,7 +93,7 @@ function banner(current: string) {
       return `<button class="btn btn-sm btn-neutral" onclick='${pick}'>Switch to ${displayName(name)}</button>`;
     })
     .join("");
-  const reset = `this.disabled = true; this.textContent = "Resetting…";
+  const reset = `this.disabled = true;
     fetch("/dev/reset", { method: "POST" })
       .then((r) => (r.ok ? location.reload() : Promise.reject()))
       .catch(() => { this.textContent = "Reset failed"; })`;

@@ -305,6 +305,28 @@ test("on a phone, Enter starts a new line", async ({ page }) => {
   await expect(messages(page)).toHaveCount(0);
 });
 
+test("a failed take-back doesn't leave a screen that connected meanwhile waiting", async ({
+  page,
+  agent,
+}) => {
+  const started = Promise.withResolvers<void>();
+  const failed = Promise.withResolvers<void>();
+  agent.takeBack = () => {
+    started.resolve();
+    return failed.promise;
+  };
+  await go(page, "/chat");
+  await send(page, "Hi");
+  await expect(messages(page)).toHaveText(["Hi", "You said: Hi"]);
+  await messages(page).first().click({ button: "right" });
+  await started.promise;
+  await page.reload();
+  await ready(page);
+  await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
+  failed.reject(new Error("Couldn't fork the session"));
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
+});
+
 test("a new chat starts over", async ({ page, agent }) => {
   agent.conversation.push(
     { role: "user", id: "1", text: "Hi", photos: [] },
@@ -334,6 +356,30 @@ test("the feed shows what a reply changed", async ({ page, agent, db }) => {
   await page.getByRole("link", { name: "Back" }).click();
   await arrive(page, "/");
   await expect(page.getByText("Elbow felt fine")).toBeVisible();
+});
+
+test("the feed shows what a reply changes, even after you leave the chat", async ({
+  page,
+  agent,
+  db,
+}) => {
+  const note = (text: string) => db.prepare("UPDATE entries SET notes = ? WHERE id = 10").run(text);
+  const { promise: finished, resolve: finish } = Promise.withResolvers<void>();
+  agent.replies.push(async function* () {
+    note("Elbow felt fine");
+    yield { type: "status", status: "Changing your data" };
+    await finished;
+    note("Elbow felt great");
+    yield { type: "text", text: "Changed the note." };
+  });
+  await go(page, "/chat");
+  await send(page, "My elbow felt fine");
+  await expect(page.getByText("Changing your data")).toBeVisible();
+  await page.getByRole("link", { name: "Back" }).click();
+  await arrive(page, "/");
+  await expect(page.getByText("Elbow felt fine")).toBeVisible();
+  finish();
+  await expect(page.getByText("Elbow felt great")).toBeVisible();
 });
 
 test("a message needs text, and waits for the reply before it", async () => {

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { arrive, fillFirstSet, fillStairstepper, go, ready } from "./helpers.ts";
+import { arrive, fillFirstSet, fillStairstepper, go, ready, setDate } from "./helpers.ts";
 
 /** Whether the visible screen's scrolling area is scrolled to `top`. */
 function scrolledTo(top: number) {
@@ -33,6 +33,25 @@ test("back flashes Save once before leaving unsaved edits", async ({ page }) => 
   await expect(page.getByRole("button", { name: "Save" })).toHaveClass(/animate-flash/);
   await page.getByRole("link", { name: "Back" }).click();
   await arrive(page, "/new");
+});
+
+test("an edit after Save flashes holds the next back again", async ({ page }) => {
+  await openLatPulldownFromFeed(page);
+  await fillFirstSet(page);
+  await page.getByText("+ Note").click();
+  const back = page.getByRole("link", { name: "Back" });
+  const save = page.getByRole("button", { name: "Save" });
+  for (const edit of [
+    () => page.getByLabel("Set 1 reps", { exact: true }).fill("9"),
+    () => page.locator("main textarea").fill("Felt strong"),
+    () => setDate(page, 1),
+  ]) {
+    await back.click();
+    await expect(save).toHaveClass(/animate-flash/);
+    await edit();
+    await expect(save).not.toHaveClass(/animate-flash/);
+  }
+  await expect(page).toHaveURL(/\/entries\/new\?exercise=1$/);
 });
 
 test("the browser's back flashes Save too", async ({ page }) => {

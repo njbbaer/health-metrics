@@ -8,10 +8,10 @@ const count = z.int().nonnegative();
 const amount = z.number().nonnegative();
 const addedWeight = z.number().nullable();
 
-export const kinds = ["weighted", "bodyweight", "timed"] as const;
+const kinds = ["weighted", "bodyweight", "timed"] as const;
 export type Kind = (typeof kinds)[number];
 
-export const exerciseInput = z.object({
+const exerciseInput = z.object({
   name: z.string().trim().min(1),
   kind: z.enum(kinds),
   notes,
@@ -80,6 +80,9 @@ export type CardioInterval = CardioInput["intervals"][number];
 export type WeighInInput = z.infer<typeof weighInInput>;
 
 export type ImageKind = "icon" | "photo";
+// The types of image Claude reads, which exercise images and chat photos are kept to.
+export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"] as const;
+export type ImageType = (typeof IMAGE_TYPES)[number];
 export type Tip = { id: number; text: string };
 export type Muscle = { id: number; name: string; importance: number };
 // How much one set of an exercise counts as a set for a muscle, where 1 is a full set.

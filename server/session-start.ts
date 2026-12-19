@@ -15,7 +15,7 @@ if (!user || !people.includes(user)) {
 }
 
 const sections = people.map((name) => {
-  const db = new DatabaseSync(dbPath(process.env.DATA_DIR ?? ".", name), { readOnly: true });
+  const db = new DatabaseSync(dbPath(name), { readOnly: true });
   try {
     return `### ${displayName(name)}\n\n${memoryList(db)}`;
   } finally {

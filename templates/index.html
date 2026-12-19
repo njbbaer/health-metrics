@@ -368,7 +368,7 @@
 
               <details x-init="$el.open = notes !== ''">
                 <summary class="btn btn-ghost btn-sm text-base-content/75">+ Note</summary>
-                <textarea x-model="notes" class="textarea mt-2 w-full text-base" rows="3"></textarea>
+                <textarea x-model="notes" class="textarea mt-2 w-full text-base" rows="3" @input="touch()"></textarea>
               </details>
 
               <div x-show="record" class="pt-2">

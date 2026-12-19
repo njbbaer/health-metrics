@@ -32,6 +32,7 @@ import {
   dayNoteInput,
   entryInput,
   exerciseUpdate,
+  IMAGE_TYPES,
   type ImageKind,
   tipInput,
   weighInInput,
@@ -82,8 +83,8 @@ export function api(db: DatabaseSync, agent: Agent) {
     }),
     async (c) => {
       const contentType = c.req.header("Content-Type") ?? "";
-      if (!contentType.startsWith("image/")) {
-        throw new HTTPException(400, { message: "Not an image" });
+      if (!isImageType(contentType)) {
+        throw new HTTPException(400, { message: "The image must be a JPEG, PNG, GIF, or WebP" });
       }
       found(getExercise(db, id(c)));
       const bytes = new Uint8Array(await c.req.arrayBuffer());
@@ -147,6 +148,10 @@ export function api(db: DatabaseSync, agent: Agent) {
   });
 
   return api;
+}
+
+function isImageType(type: string) {
+  return (IMAGE_TYPES as readonly string[]).includes(type);
 }
 
 function id(c: Context) {

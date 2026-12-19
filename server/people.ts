@@ -16,7 +16,7 @@ export function readPeople(json = process.env.PEOPLE) {
   return peopleInput.parse(JSON.parse(json));
 }
 
-export function dbPath(dir: string, name: string) {
+export function dbPath(name: string, dir = process.env.DATA_DIR ?? ".") {
   return join(dir, `${name}.db`);
 }
 

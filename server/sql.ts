@@ -6,7 +6,7 @@ import { blobSizes, openDb, runSql } from "./db.ts";
 import { dbPath } from "./people.ts";
 
 const name = process.argv[2];
-const path = name && dbPath(process.env.DATA_DIR ?? ".", name);
+const path = name && dbPath(name);
 // A misspelled name would otherwise make a new, empty database.
 if (!path || !existsSync(path)) {
   console.error("Name a person who has a database, like `node server/sql.ts ann`.");

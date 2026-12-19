@@ -5,9 +5,8 @@ import { openDb } from "./db.ts";
 import { byEmail, dbPath, readPeople } from "./people.ts";
 
 const port = Number(process.env.PORT ?? 8765);
-const dir = process.env.DATA_DIR ?? ".";
 const people = Object.entries(readPeople()).map(([name, email]) => {
-  const db = openDb(dbPath(dir, name));
+  const db = openDb(dbPath(name));
   return { email, db, app: createApp(db, claudeAgent(db, name)) };
 });
 

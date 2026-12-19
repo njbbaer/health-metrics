@@ -26,7 +26,7 @@ A tip in `tips` shows on its exercise's screen when logging a new entry, until i
 
 ## Hidden Exercises
 
-A hidden exercise is left out of the add screen, its search, and recommendations, but its entries still show and count. Deleting an exercise also deletes its entries. When the user stops doing an exercise, hide it if it has entries and delete it if it doesn't.
+A hidden exercise is left out of the add screen, its search, and recommendations, but its entries still show and count. An exercise can't be deleted until its entries are. When the user stops doing an exercise, hide it if it has entries and delete it if it doesn't.
 
 ## Memories
 

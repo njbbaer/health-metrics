@@ -8,8 +8,9 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { type SSEStreamingApi, streamSSE } from "hono/streaming";
 import { z } from "zod";
-import { type Agent, type ChatMessage, PHOTO_TYPES, type UserMessage } from "./agent.ts";
+import type { Agent, ChatMessage, UserMessage } from "./agent.ts";
 import { addChatPhoto, getChatPhoto } from "./db.ts";
+import { IMAGE_TYPES } from "./schemas.ts";
 
 // How often the stream is pinged, so a screen can tell when it's dropped.
 const PING_MS = 5_000;
@@ -20,7 +21,7 @@ const messageInput = z
     photos: z.array(
       z
         .file()
-        .mime([...PHOTO_TYPES])
+        .mime([...IMAGE_TYPES])
         .min(1),
     ),
   })
@@ -156,9 +157,10 @@ export function chat(agent: Agent, db: DatabaseSync) {
       await agent.takeBack(message.id);
       Object.assign(state, { messages: await agent.history(), error: "" });
     } finally {
+      // Sent even after a failure, since a screen that connected meanwhile saw it busy.
       state.busy = false;
+      send("state", state);
     }
-    send("state", state);
     return c.json({ text: message.text, photos: message.photos });
   });
 
@@ -172,8 +174,8 @@ export function chat(agent: Agent, db: DatabaseSync) {
       Object.assign(state, { messages: [], error: "" });
     } finally {
       state.busy = false;
+      send("state", state);
     }
-    send("state", state);
     return c.body(null, 204);
   });
 

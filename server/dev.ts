@@ -50,7 +50,7 @@ function snapshot() {
 function install(copies: Map<string, Buffer>) {
   rmSync(DIR, { recursive: true, force: true });
   mkdirSync(DIR);
-  for (const [name, copy] of copies) writeFileSync(dbPath(DIR, name), copy);
+  for (const [name, copy] of copies) writeFileSync(dbPath(name, DIR), copy);
   writeFileSync(PEOPLE, JSON.stringify([...copies.keys()]));
 }
 
@@ -58,7 +58,7 @@ function open() {
   const names: string[] = JSON.parse(readFileSync(PEOPLE, "utf8"));
   return new Map(
     names.map((name) => {
-      const db = openDb(dbPath(DIR, name));
+      const db = openDb(dbPath(name, DIR));
       return [name, { db, app: createApp(db, claudeAgent(db, name)) }];
     }),
   );
@@ -85,7 +85,7 @@ function ago(date: Date) {
 }
 
 function banner(current: string) {
-  const copied = ago(statSync(dbPath(DIR, current)).birthtime);
+  const copied = ago(statSync(dbPath(current, DIR)).birthtime);
   const switches = [...people.keys()]
     .filter((name) => name !== current)
     .map((name) => {

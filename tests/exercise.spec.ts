@@ -375,6 +375,31 @@ test.describe("when an upload fails", () => {
     expect(loadData(db).exercises[0].tips.map((t) => t.text)).toEqual(["First", "Second"]);
   });
 
+  test("saving the exercise again doesn't upload an image that saved", async ({ page }) => {
+    const dialog = await openEdit(page, 1);
+    const icon = await image(page, "icon.png", 64, 64, "image/png");
+    await dialog.locator("input[type=file]:not([capture])").setInputFiles(icon);
+    await expect(dialog.getByRole("button", { name: "Replace" })).toBeVisible();
+    const photo = await image(page, "machine.jpg", 40, 30, "image/jpeg");
+    await dialog.locator("input[capture]").setInputFiles(photo);
+    await expect(dialog.getByRole("button", { name: "Retake" })).toBeVisible();
+    let iconUploads = 0;
+    await page.route("**/api/exercises/1/images/icon", (route) => {
+      iconUploads += 1;
+      return route.continue();
+    });
+    await page.route(
+      "**/api/exercises/1/images/photo",
+      (route) => route.fulfill({ status: 500, json: { error: "Something went wrong" } }),
+      { times: 1 },
+    );
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog.getByRole("alert")).toBeVisible();
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+    expect(iconUploads).toBe(1);
+  });
+
   test("saving the exercise again only redoes what didn't save", async ({ page, db }) => {
     const icon = await image(page, "icon.png", 64, 64, "image/png");
     setImage(db, 1, "icon", new Uint8Array(icon.buffer), icon.mimeType);

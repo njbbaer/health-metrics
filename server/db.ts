@@ -69,7 +69,7 @@ function addFunctions(db: DatabaseSync) {
   }
 }
 
-export function transaction<T>(db: DatabaseSync, run: () => T): T {
+function transaction<T>(db: DatabaseSync, run: () => T): T {
   db.exec("BEGIN");
   try {
     const result = run();

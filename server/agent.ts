@@ -24,6 +24,7 @@ import {
 import { z } from "zod";
 import { blobSizes, getChatPhoto, getImage, runSql } from "./db.ts";
 import { localDay, memoryList } from "./memories.ts";
+import type { ImageType } from "./schemas.ts";
 import { SQL_FUNCTIONS } from "./sql-functions.ts";
 
 // The chat's own instructions, then the rules for the app's data that any agent follows.
@@ -41,9 +42,6 @@ export type UserMessage = { id: string; text: string; photos: number[] };
 
 /** A message in the chat. */
 export type ChatMessage = ({ role: "user" } & UserMessage) | { role: "assistant"; text: string };
-
-// The types of image Claude reads.
-export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"] as const;
 
 // Each photo in a message comes after a note of its id.
 const photoNote = (id: number) => `[Photo ${id}]`;
@@ -142,16 +140,16 @@ async function* prompt(
 ): AsyncGenerator<SDKUserMessage> {
   type Blocks = Exclude<Extract<SDKUserMessage["message"], { role: "user" }>["content"], string>;
   const content: Blocks = [];
-  for (const id of photos) {
-    const photo = getChatPhoto(db, id);
+  for (const photoId of photos) {
+    const photo = getChatPhoto(db, photoId);
     if (!photo) continue;
     content.push(
-      { type: "text", text: photoNote(id) },
+      { type: "text", text: photoNote(photoId) },
       {
         type: "image",
         source: {
           type: "base64",
-          media_type: photo.contentType as (typeof PHOTO_TYPES)[number],
+          media_type: photo.contentType as ImageType,
           data: Buffer.from(photo.image).toString("base64"),
         },
       },

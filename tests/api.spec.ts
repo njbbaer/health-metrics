@@ -263,12 +263,13 @@ test("images are stored, served, replaced, and removed", async () => {
   expect(after.exercises[0].icon).toBeNull();
 });
 
-test("only images of up to 20 MB are accepted, for existing exercises", async () => {
+test("only images Claude reads, up to 20 MB, are accepted, for existing exercises", async () => {
   const app = createApp(dbWith(), fakeAgent());
   const put = (path: string, body: string | Uint8Array<ArrayBuffer>, type: string) =>
     app.request(path, { method: "PUT", headers: { "Content-Type": type }, body });
   const icon = "/api/exercises/1/images/icon";
   expect((await put(icon, "<svg/>", "text/html")).status).toBe(400);
+  expect((await put(icon, "<svg/>", "image/svg+xml")).status).toBe(400);
   expect((await put(icon, "", "image/png")).status).toBe(400);
   expect((await put(icon, new Uint8Array(20 * 1024 * 1024 + 1), "image/jpeg")).status).toBe(413);
   expect((await put("/api/exercises/999/images/icon", "x", "image/png")).status).toBe(404);

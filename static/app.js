@@ -306,7 +306,9 @@ function formBase({ record, collection, path, keep }, screen) {
       }
       this.day = event.target.value;
       this.refreshLast();
+      this.touch();
     },
+    // An edit clears the last error and disarms what the next tap would confirm.
     touch() {
       this.error = "";
       this.armed = null;
@@ -542,6 +544,7 @@ function exercisePage(route) {
               exercise[kind] = null;
             } else if (this.draft[kind]) {
               Object.assign(exercise, await request("PUT", url, this.draft[kind]));
+              this.draft[kind] = undefined;
             }
           }
           for (const id of this.draft.dismissed) {
@@ -712,9 +715,10 @@ const replyMarkdown = new Marked({
 // The chat with Claude. The server keeps the conversation, replying even with the screen closed, so
 // the screen follows its copy. Data reloads after each reply, since a reply can change it.
 function chatPage() {
-  // The stream from the server, and the countdown to replacing it.
+  // The stream from the server, the countdown to replacing it, and whether the screen has closed.
   let events = null;
   let quiet = 0;
+  let closed = false;
   // The scrolling conversation, and whether it's scrolled to its end, where it stays as it grows or
   // the screen shrinks for the keyboard.
   let log = null;
@@ -753,6 +757,7 @@ function chatPage() {
       resized.observe(this.$refs.conversation);
     },
     destroy() {
+      closed = true;
       events.close();
       clearTimeout(quiet);
       resized.disconnect();
@@ -779,7 +784,15 @@ function chatPage() {
       on("state", (event) => {
         const wasBusy = this.busy;
         this.follow(() => Object.assign(this, JSON.parse(event.data), { loaded: true }));
-        if (wasBusy && !this.busy) fetchData().then(replaceData, () => {});
+        // Once the screen closes, the feed reloads the data itself, as a form may have opened.
+        if (wasBusy && !this.busy) {
+          fetchData().then(
+            (fresh) => {
+              if (!closed) replaceData(fresh);
+            },
+            () => {},
+          );
+        }
       });
       on("text", (event) => {
         this.follow(() => {
@@ -888,9 +901,12 @@ function chatPage() {
 
 // The root component: which screen is showing, switched in place by the router.
 function app() {
+  // The chat's stream, followed after leaving it until its reply ends.
+  let replyWatch = null;
   return {
     route: matchRoute(location.href) ?? FEED,
-    // Set on returning to the app, since the data may have changed elsewhere or a new day begun.
+    // Set on returning to the app or leaving the chat, since the data may have changed elsewhere
+    // or a new day begun.
     stale: false,
     // The page's markup calls these directly, and every screen inherits them.
     dayLabel,
@@ -924,6 +940,10 @@ function app() {
         if (!route) return;
         saveScroll();
         keepForm(this.route.name);
+        if (this.route.name === "chat") {
+          this.stale = true;
+          this.reloadAfterReply();
+        }
         event.intercept({
           scroll: "manual",
           handler: async () => {
@@ -949,6 +969,25 @@ function app() {
         this.route = FEED;
         returnToFeed();
       }
+    },
+    // A reply can change the data, even after the chat closes, so the chat's stream is followed
+    // until a reply still going ends, and then the data reloads.
+    reloadAfterReply() {
+      replyWatch?.close();
+      const events = new EventSource("/api/chat");
+      replyWatch = events;
+      let replying = false;
+      events.addEventListener("state", (event) => {
+        if (JSON.parse(event.data).busy) {
+          replying = true;
+          return;
+        }
+        events.close();
+        if (replying) {
+          this.stale = true;
+          this.refresh();
+        }
+      });
     },
     // Reloads stale data in the background and swaps it in on the feed. Forms and the Add screen
     // point into the data they were built from, so it waits until you're back on the feed.

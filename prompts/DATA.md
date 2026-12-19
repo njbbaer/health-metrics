@@ -20,6 +20,10 @@ A row in `weight_targets` is the rate of weight change aimed for, in lb a week a
 
 A photo in `exercise_images` shows an exercise's machine, for identifying it. The app caches an image by its `created_at`, so a replaced image needs a new one.
 
+## Icons
+
+`exercises.glyph` names an exercise's icon by its symbol's id in `templates/index.html`, leaving out `icon-`. Give an exercise the icon that shows its movement, or leave it NULL for a dumbbell. An icon image in `exercise_images` shows instead when there is one.
+
 ## Tips
 
 A tip in `tips` shows on its exercise's screen when logging a new entry, until it's dismissed.

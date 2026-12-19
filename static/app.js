@@ -59,6 +59,12 @@ async function shrinkImage(blob, { size, quality }) {
   return canvas.convertToBlob({ type: "image/webp", quality });
 }
 
+// The glyph an exercise shows: its own when drawn, and otherwise the dumbbell.
+function glyphOf(exercise) {
+  const { glyph } = exercise;
+  return glyph && document.getElementById(`icon-${glyph}`) ? glyph : "dumbbell";
+}
+
 // The db list each form screen's records live in.
 const RECORDS = { entry: "entries", cardio: "cardio", weighIn: "weighIns" };
 
@@ -88,7 +94,7 @@ function feedDays(db) {
       createdAt: e.createdAt,
       href: `/entries/${e.id}`,
       icon: ex.icon,
-      glyph: "dumbbell",
+      glyph: glyphOf(ex),
       title: ex.name,
       parts: setParts(e.sets, ex.kind),
       note: e.notes,
@@ -190,7 +196,7 @@ function addPage() {
       name: ex.name,
       href: `/entries/new?exercise=${ex.id}`,
       icon: ex.icon,
-      glyph: "dumbbell",
+      glyph: glyphOf(ex),
       score: recommended.get(ex.id).score,
       pills: recommended.get(ex.id).pills,
       ...recency(newest(entriesByExercise.get(ex.id) ?? [])),
@@ -415,7 +421,7 @@ function exercisePage(route) {
       get icon() {
         return exercise.icon;
       },
-      glyph: "dumbbell",
+      glyph: glyphOf(exercise),
       fields: SET_FIELDS[exercise.kind],
       rows: [],
       get canSave() {

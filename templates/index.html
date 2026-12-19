@@ -13,12 +13,13 @@
   <script type="module" src="/static/app.js"></script>
 </head>
 <body class="h-dvh bg-base-100 text-base-content">
-  <!-- Line icons from Tabler (MIT), drawn at 24 px. The dumbbell is the one Tabler calls "barbell". -->
+  <!-- Line icons drawn at 24 px. The dumbbell, treadmill, stairs, and scale are from Tabler (MIT), and the dumbbell is the one Tabler calls "barbell". -->
   <svg class="hidden" xmlns="http://www.w3.org/2000/svg">
-    <symbol id="icon-dumbbell" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h1M6 8h-2a1 1 0 0 0 -1 1v6a1 1 0 0 0 1 1h2M6 7v10a1 1 0 0 0 1 1h1a1 1 0 0 0 1 -1v-10a1 1 0 0 0 -1 -1h-1a1 1 0 0 0 -1 1M9 12h6M15 7v10a1 1 0 0 0 1 1h1a1 1 0 0 0 1 -1v-10a1 1 0 0 0 -1 -1h-1a1 1 0 0 0 -1 1M18 8h2a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-2M22 12h-1"/></g></symbol>
-    <symbol id="icon-treadmill" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3a1 1 0 1 0 2 0a1 1 0 0 0 -2 0M3 14l4 1l.5 -.5M12 18v-3l-3 -2.923l.75 -5.077M6 10v-2l4 -1l2.5 2.5l2.5 .5M21 22a1 1 0 0 0 -1 -1h-16a1 1 0 0 0 -1 1M18 21l1 -11l2 -1"/></g></symbol>
-    <symbol id="icon-stairstepper" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 5h-5v5h-5v5h-5v5h-5"/></g></symbol>
-    <symbol id="icon-weigh-in" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a4 4 0 0 1 4 -4h10a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-10a4 4 0 0 1 -4 -4v-10M12 7c1.956 0 3.724 .802 5 2.095l-2.956 2.904a3 3 0 0 0 -2.038 -.799a3 3 0 0 0 -2.038 .798l-2.956 -2.903a6.979 6.979 0 0 1 5 -2.095"/></g></symbol>
+    <symbol id="icon-dumbbell" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path stroke-opacity=".75" d="M2 12h1M6 8h-2a1 1 0 0 0 -1 1v6a1 1 0 0 0 1 1h2M6 7v10a1 1 0 0 0 1 1h1a1 1 0 0 0 1 -1v-10a1 1 0 0 0 -1 -1h-1a1 1 0 0 0 -1 1M9 12h6M15 7v10a1 1 0 0 0 1 1h1a1 1 0 0 0 1 -1v-10a1 1 0 0 0 -1 -1h-1a1 1 0 0 0 -1 1M18 8h2a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-2M22 12h-1"/></g></symbol>
+    <symbol id="icon-treadmill" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path stroke-opacity=".75" d="M21 22a1 1 0 0 0 -1 -1h-16a1 1 0 0 0 -1 1M18 21l1 -11l2 -1"/><path d="M10 3a1 1 0 1 0 2 0a1 1 0 0 0 -2 0M3 14l4 1l.5 -.5M12 18v-3l-3 -2.923l.75 -5.077M6 10v-2l4 -1l2.5 2.5l2.5 .5"/></g></symbol>
+    <symbol id="icon-stairstepper" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path stroke-opacity=".75" d="M22 5h-5v5h-5v5h-5v5h-5"/></g></symbol>
+    <symbol id="icon-weigh-in" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path stroke-opacity=".75" d="M3 7a4 4 0 0 1 4 -4h10a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-10a4 4 0 0 1 -4 -4v-10M12 7c1.956 0 3.724 .802 5 2.095l-2.956 2.904a3 3 0 0 0 -2.038 -.799a3 3 0 0 0 -2.038 .798l-2.956 -2.903a6.979 6.979 0 0 1 5 -2.095"/></g></symbol>
+    <symbol id="icon-trap-bar-deadlift" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><mask id="trap-bar-rail" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="white" stroke="none"/><path stroke="black" d="M4.5 14.5l2.5 2h10l2.5 -2"/></mask><path stroke-opacity=".75" d="M3 11v7M21 11v7M2 14.5h2.5M22 14.5h-2.5M4.5 14.5l2.5 -1.5h10l2.5 1.5l-2.5 2h-10z"/><path mask="url(#trap-bar-rail)" d="M11 3a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M8.5 6.5h7M8.5 6.5l-1.5 6.5M15.5 6.5l1.5 6.5M12 6.5v5l-2.5 10M12 11.5l2.5 10"/></g></symbol>
   </svg>
   <div id="load-error" hidden class="mx-auto max-w-md space-y-3 px-4 pt-5">
     <p role="alert" class="alert alert-error">Couldn't load your data.</p>
@@ -44,9 +45,9 @@
               <div x-show="day.items.length" class="list rounded-box bg-base-200 text-base">
                 <template x-for="item in day.items" :key="item.key">
                   <a :href="item.href" class="list-row items-center py-3 active:bg-base-300">
-                    <div class="grid size-10 place-items-center overflow-hidden rounded-box text-base-content/75">
+                    <div class="grid size-10 place-items-center overflow-hidden rounded-box text-base-content">
                       <img x-show="item.icon" :src="item.icon" alt="" loading="lazy" class="size-full object-contain">
-                      <svg x-show="!item.icon" class="size-7"><use :href="`#icon-${item.glyph}`"/></svg>
+                      <svg x-show="!item.icon" class="size-8"><use :href="`#icon-${item.glyph}`"/></svg>
                     </div>
                     <div class="list-col-grow min-w-0">
                       <div class="font-semibold" x-text="item.title"></div>
@@ -112,7 +113,7 @@
               <div x-show="!searching" class="mb-3 grid grid-cols-3 gap-2">
                 <template x-for="row in others" :key="row.key">
                   <a :href="row.href" :aria-label="row.name" class="flex flex-col items-center gap-2 rounded-box bg-base-200 px-2 py-4 active:bg-base-300">
-                    <svg class="size-7 text-base-content/75" :class="row.doneToday && 'opacity-50'"><use :href="`#icon-${row.glyph}`"/></svg>
+                    <svg class="size-8 text-base-content" :class="row.doneToday && 'opacity-50'"><use :href="`#icon-${row.glyph}`"/></svg>
                     <span class="badge badge-ghost" :class="row.doneToday && 'opacity-50'" x-text="row.label"></span>
                   </a>
                 </template>
@@ -120,9 +121,9 @@
               <div x-show="filtered.length" class="list rounded-box bg-base-200">
                 <template x-for="row in filtered" :key="row.key">
                   <a :href="row.href" class="list-row items-center active:bg-base-300" :class="row.doneToday && 'opacity-50'">
-                    <div class="grid size-10 place-items-center overflow-hidden rounded-box text-base-content/75">
+                    <div class="grid size-10 place-items-center overflow-hidden rounded-box text-base-content">
                       <img x-show="row.icon" :src="row.icon" alt="" loading="lazy" class="size-full object-contain">
-                      <svg x-show="!row.icon" class="size-7"><use :href="`#icon-${row.glyph}`"/></svg>
+                      <svg x-show="!row.icon" class="size-8"><use :href="`#icon-${row.glyph}`"/></svg>
                     </div>
                     <!-- A row with pills gives its name the whole first line, and the pills and when it was last done share the next. -->
                     <div class="list-col-grow flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1.75">
@@ -229,9 +230,9 @@
                   <template x-if="r.name === 'entry'">
                     <button type="button" class="absolute inset-0 rounded-box active:bg-base-200" aria-label="Edit exercise" @click="openEdit()"></button>
                   </template>
-                  <div class="pointer-events-none relative grid size-7 shrink-0 place-items-center overflow-hidden rounded-box text-base-content/75">
+                  <div class="pointer-events-none relative grid size-8 shrink-0 place-items-center overflow-hidden rounded-box text-base-content">
                     <img x-show="icon" :src="icon" alt="" class="size-full object-contain">
-                    <svg x-show="!icon" class="size-7"><use :href="`#icon-${glyph}`"/></svg>
+                    <svg x-show="!icon" class="size-8"><use :href="`#icon-${glyph}`"/></svg>
                   </div>
                   <div class="pointer-events-none relative ml-4 min-w-0 flex-1">
                     <h1 class="truncate text-xl font-semibold" x-text="title"></h1>

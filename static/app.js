@@ -728,7 +728,7 @@ function chatPage() {
       this.listen();
       log = this.$refs.log;
       log.addEventListener("scroll", () => {
-        pinned = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+        pinned = log.scrollHeight - log.scrollTop - log.clientHeight < 4;
       });
       resized.observe(log);
       resized.observe(this.$refs.conversation);

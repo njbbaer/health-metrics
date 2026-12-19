@@ -109,6 +109,39 @@ test("stopping a reply keeps what it wrote", async ({ page, agent }) => {
   await expect(messages(page)).toHaveText(["Find research", "Looking into it"]);
 });
 
+test("a reply is followed only while the chat is scrolled to its end", async ({ page, agent }) => {
+  const chunks = [1, 2, 3].map(() => Promise.withResolvers<string>());
+  agent.replies.push(async function* () {
+    for (const chunk of chunks) yield { type: "text", text: await chunk.promise };
+  });
+  const log = page.locator("main:visible");
+  const fromEnd = () => log.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight);
+  const scrollBy = (dy: number) =>
+    log.evaluate(
+      (el, dy) =>
+        new Promise((resolve) => {
+          el.addEventListener("scroll", resolve, { once: true });
+          el.scrollBy(0, dy);
+        }),
+      dy,
+    );
+  const write = async (i: number, word: string) => {
+    chunks[i].resolve(`${word} `.repeat(400));
+    await expect(messages(page).last()).toContainText(word);
+  };
+  await go(page, "/chat");
+  await send(page, "Tell me everything");
+  await write(0, "one");
+  await expect.poll(fromEnd).toBeLessThan(4);
+  await scrollBy(-20);
+  const top = await log.evaluate((el) => el.scrollTop);
+  await write(1, "two");
+  expect(await log.evaluate((el) => el.scrollTop)).toBe(top);
+  await scrollBy(10_000);
+  await write(2, "three");
+  await expect.poll(fromEnd).toBeLessThan(4);
+});
+
 test("a failed reply says why", async ({ page, agent }) => {
   agent.replies.push(async function* () {
     yield { type: "status", status: "Thinking" };

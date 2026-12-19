@@ -61,7 +61,8 @@ export function api(db: DatabaseSync, agent: Agent) {
   });
   api.delete("/tips/:id{[0-9]+}", (c) => deleted(c, dismissTip(db, id(c))));
 
-  // An image's URL changes when it's replaced, so a URL with a version is kept for a year.
+  // An image's URL changes when it's replaced, so a URL with a version is kept for a year. Each
+  // person's images share URLs, so only their browser keeps them, not Cloudflare.
   const imagePath = "/exercises/:id{[0-9]+}/images/:kind{icon|photo}";
   const kind = (c: Context) => c.req.param("kind") as ImageKind;
   api.get(imagePath, (c) => {
@@ -69,7 +70,7 @@ export function api(db: DatabaseSync, agent: Agent) {
     c.header("Content-Type", contentType);
     c.header(
       "Cache-Control",
-      c.req.query("v") ? "public, max-age=31536000, immutable" : "no-cache",
+      c.req.query("v") ? "private, max-age=31536000, immutable" : "no-cache",
     );
     return c.body(new Uint8Array(image));
   });

@@ -244,7 +244,7 @@ test("images are stored, served, replaced, and removed", async () => {
   expect(first.photo).toBeNull();
   const served = await app.request(first.icon);
   expect(served.headers.get("content-type")).toBe("image/webp");
-  expect(served.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+  expect(served.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
   expect(await served.text()).toBe("first icon");
 
   await new Promise((resolve) => setTimeout(resolve, 5));

@@ -2,11 +2,16 @@ import { serve } from "@hono/node-server";
 import { claudeAgent } from "./agent.ts";
 import { createApp } from "./app.ts";
 import { openDb } from "./db.ts";
+import { byEmail, dbPath, readPeople } from "./people.ts";
 
 const port = Number(process.env.PORT ?? 8765);
-const db = openDb(process.env.DB_PATH ?? "health.db");
+const dir = process.env.DATA_DIR ?? ".";
+const people = Object.entries(readPeople()).map(([name, email]) => {
+  const db = openDb(dbPath(dir, name));
+  return { email, db, app: createApp(db, claudeAgent(db, name)) };
+});
 
-const server = serve({ fetch: createApp(db, claudeAgent(db)).fetch, port }, (info) => {
+const server = serve({ fetch: byEmail(people), port }, (info) => {
   console.log(`Listening on http://localhost:${info.port}`);
 });
 
@@ -14,7 +19,7 @@ const server = serve({ fetch: createApp(db, claudeAgent(db)).fetch, port }, (inf
 // streams never end on their own, so connections still open a moment after stopping are closed.
 process.on("SIGTERM", () => {
   server.close(() => {
-    db.close();
+    for (const { db } of people) db.close();
     process.exit(0);
   });
   if ("closeAllConnections" in server) setTimeout(() => server.closeAllConnections(), 1000);

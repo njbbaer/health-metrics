@@ -25,9 +25,6 @@ import { z } from "zod";
 import { blobSizes, getChatPhoto, getImage, runSql } from "./db.ts";
 import { SQL_FUNCTIONS } from "./sql-functions.ts";
 
-// Sessions are filed by the directory they ran in, so the agent runs in an empty one of its own,
-// and the chat's sessions are the only ones filed under it.
-const DIR = join(tmpdir(), "health-metrics-chat");
 // The chat's own instructions, then the rules for the app's data that any agent follows.
 const INSTRUCTIONS = ["CHAT.md", "DATA.md"].map(
   (file) => new URL(`../prompts/${file}`, import.meta.url),
@@ -66,14 +63,19 @@ export type Agent = {
   takeBack(id: string): Promise<void>;
 };
 
-export function claudeAgent(db: DatabaseSync): Agent {
+// Sessions are filed by the directory they ran in, so each person's chat runs in an empty one of
+// its own, and their sessions are the only ones filed under it.
+const chatDir = (person: string) => join(tmpdir(), "health-metrics-chat", person);
+
+export function claudeAgent(db: DatabaseSync, person: string): Agent {
+  const dir = chatDir(person);
   // The conversation's session: undefined until it's looked up, and null before its first message.
   // Every other session is archived.
   let session: string | null | undefined;
 
   async function current() {
     if (session === undefined) {
-      const sessions = await listSessions({ dir: DIR, includeWorktrees: false });
+      const sessions = await listSessions({ dir, includeWorktrees: false });
       session = sessions.find(({ archived }) => !archived)?.sessionId ?? null;
     }
     return session;
@@ -82,7 +84,7 @@ export function claudeAgent(db: DatabaseSync): Agent {
   return {
     async history() {
       const id = await current();
-      return id ? chatMessages(await getSessionMessages(id, { dir: DIR })) : [];
+      return id ? chatMessages(await getSessionMessages(id, { dir })) : [];
     },
 
     async *reply(message, signal) {
@@ -92,11 +94,11 @@ export function claudeAgent(db: DatabaseSync): Agent {
       const events = replyEvents();
       try {
         // The temp directory may have been cleaned out since the last reply.
-        mkdirSync(DIR, { recursive: true });
+        mkdirSync(dir, { recursive: true });
         const resume = (await current()) ?? undefined;
         for await (const sdkMessage of query({
           prompt: prompt(db, message),
-          options: { ...options(db), resume, abortController },
+          options: { ...options(db, dir), resume, abortController },
         })) {
           if (sdkMessage.type === "system" && sdkMessage.subtype === "init") {
             session = sdkMessage.session_id;
@@ -112,7 +114,7 @@ export function claudeAgent(db: DatabaseSync): Agent {
 
     async clear() {
       const id = await current();
-      if (id) await archiveSession(id, { dir: DIR });
+      if (id) await archiveSession(id, { dir });
       session = null;
     },
 
@@ -121,14 +123,14 @@ export function claudeAgent(db: DatabaseSync): Agent {
     async takeBack(id) {
       const original = await current();
       if (!original) return;
-      const history = await getSessionMessages(original, { dir: DIR });
+      const history = await getSessionMessages(original, { dir });
       const at = history.findIndex((message) => message.uuid === id);
       if (at < 0) return;
       const before = history[at - 1];
       session = before
-        ? (await forkSession(original, { dir: DIR, upToMessageId: before.uuid })).sessionId
+        ? (await forkSession(original, { dir, upToMessageId: before.uuid })).sessionId
         : null;
-      await deleteSession(original, { dir: DIR });
+      await deleteSession(original, { dir });
     },
   };
 }
@@ -163,10 +165,10 @@ async function* prompt(
   };
 }
 
-export function options(db: DatabaseSync): Options {
+export function options(db: DatabaseSync, dir: string): Options {
   return {
     model: "claude-opus-5-5",
-    cwd: DIR,
+    cwd: dir,
     // Rendered for each reply, so instruction changes apply to conversations already going.
     systemPrompt: { type: "custom", prompt: instructions(db), snapshot: false },
     // None of the settings, instructions, or plugins of the account's own Claude Code.
@@ -183,8 +185,9 @@ export function options(db: DatabaseSync): Options {
 }
 
 // The chat's instructions, which end with the database's current schema, read from SQLite itself
-// so it's always up to date, the functions the app adds to SQL, and where its code is.
-export function instructions(db: DatabaseSync) {
+// so it's always up to date, the functions the app adds to SQL, where its code is, today's date,
+// and the user's memories.
+export function instructions(db: DatabaseSync, today = new Date().toLocaleDateString("en-CA")) {
   const schema = db
     .prepare(
       "SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY rowid",
@@ -196,6 +199,10 @@ export function instructions(db: DatabaseSync) {
   const functions = SQL_FUNCTIONS.map(
     (f) => `- \`${f.name}(${f.args.join(", ")})\`: ${f.description}`,
   ).join("\n");
+  const memories = (db.prepare("SELECT day, text FROM memories ORDER BY id").all() as Memory[])
+    .map(({ day, text }) => (day ? `- ${day}, ${howLong(day, today)}: ${text}` : `- ${text}`))
+    .join("\n");
+  const weekday = new Date(`${today}T12:00:00`).toLocaleDateString("en-US", { weekday: "long" });
   return [
     rules,
     "## Schema",
@@ -205,7 +212,35 @@ export function instructions(db: DatabaseSync) {
     functions,
     "## Code",
     `The app's code is in \`${CODE}\`.`,
+    "## Today",
+    `${weekday}, ${today}.`,
+    "## Memories",
+    "What the user wanted you to remember, from `memories`. One with a `day` starts with it and how long ago or until it is.",
+    memories || "None yet.",
   ].join("\n\n");
+}
+
+type Memory = { day: string | null; text: string };
+
+/**
+ * How long ago or until `day` is from `today`, in whole years once that's a year or more, or else
+ * in weeks and days.
+ */
+export function howLong(day: string, today: string) {
+  if (day === today) return "today";
+  const [from, to] = day < today ? [day, today] : [today, day];
+  const years =
+    Number(to.slice(0, 4)) - Number(from.slice(0, 4)) - Number(to.slice(5) < from.slice(5));
+  const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;
+  const span = years
+    ? count(years, "year")
+    : [count(Math.floor(days / 7), "week"), count(days % 7, "day")].filter(Boolean).join(" ");
+  return day < today ? `${span} ago` : `in ${span}`;
+}
+
+// A count of a unit, like "2 weeks", or nothing for none.
+function count(n: number, unit: string) {
+  return n ? `${n} ${unit}${n === 1 ? "" : "s"}` : "";
 }
 
 function appTools(db: DatabaseSync) {

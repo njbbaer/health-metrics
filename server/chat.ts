@@ -125,12 +125,13 @@ export function chat(agent: Agent, db: DatabaseSync) {
     return c.body(null, 204);
   });
 
-  // A photo's id is never used again, so browsers can keep it for good.
+  // A photo's id is never used again, so browsers can keep it for good. Each person's photos share
+  // ids, so only their browser keeps them, not Cloudflare.
   routes.get("/photos/:id{[0-9]+}", (c) => {
     const photo = getChatPhoto(db, Number(c.req.param("id")));
     if (!photo) throw new HTTPException(404, { message: "Not found" });
     c.header("Content-Type", photo.contentType);
-    c.header("Cache-Control", "public, max-age=31536000, immutable");
+    c.header("Cache-Control", "private, max-age=31536000, immutable");
     return c.body(new Uint8Array(photo.image));
   });
 

@@ -8,7 +8,7 @@ RUN npm run css
 FROM node:24-slim
 WORKDIR /app
 ENV NODE_ENV=production
-ENV DB_PATH=/data/health.db
+ENV DATA_DIR=/data
 # The chat's Claude keeps its settings and conversations with the data.
 ENV CLAUDE_CONFIG_DIR=/data/claude
 COPY package.json package-lock.json ./

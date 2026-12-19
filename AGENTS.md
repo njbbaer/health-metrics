@@ -1,26 +1,26 @@
-This app logs workouts and body weight from the user's phone at the gym. Claude answers questions about the user's training by querying the production database, and changes the data on request.
+This app logs workouts and body weight from each person's phone at the gym. Each person has their own database and chat. Claude answers questions about a person's training by querying their production database, and changes the data on request.
 
 @prompts/DATA.md
 
 ## Database
 
-The production database is `/var/lib/health-metrics/health.db` on homeworld. Run SQL on it through the app's container, so queries can use the app's SQL functions in `server/sql-functions.ts`:
+Each person's production database is `/var/lib/health-metrics/<name>.db` on homeworld. `PEOPLE` in the `health_metrics` role in `~/homeworld` gives each person's name and the email they sign in with. Run SQL on a database through the app's container, so queries can use the app's SQL functions in `server/sql-functions.ts`:
 
 ```sh
-ssh homeworld docker exec -i health-metrics node server/sql.ts <<'SQL'
+ssh homeworld docker exec -i health-metrics node server/sql.ts <name> <<'SQL'
 <query>
 SQL
 ```
 
 It prints each statement's rows as a line of JSON. The statements run in one transaction, with foreign keys on.
 
-`.dev/health.db` in this repo is a snapshot for local development, not the live data. Run SQL on it with `DB_PATH=.dev/health.db node server/sql.ts`.
+`.dev/<name>.db` in this repo are snapshots for local development, not the live data. Run SQL on one with `DATA_DIR=.dev node server/sql.ts <name>`.
 
 To view a photo, write it out on homeworld with `sqlite3`'s `writefile()` and copy it down with `scp`.
 
 ## Chat
 
-The app's chat runs Claude through the Agent SDK. Its instructions are `prompts/CHAT.md`, then `prompts/DATA.md`, the database's schema, the SQL functions, and where the app's code is. It can read the app's code and no other files, since its sign-in is on the same disk. Its conversations are Claude Code sessions in `/var/lib/health-metrics/claude`.
+The app's chat runs Claude through the Agent SDK. Its instructions are `prompts/CHAT.md`, then `prompts/DATA.md`, the database's schema, the SQL functions, where the app's code is, and the person's memories. It can read the app's code and no other files, since its sign-in is on the same disk. Its conversations are Claude Code sessions in `/var/lib/health-metrics/claude`.
 
 ## Developing
 
@@ -36,4 +36,4 @@ Pushing to `master` deploys to production. New migrations run when the app start
 
 ## Cloudflare
 
-The site is behind Cloudflare Access, which redirects requests from here to sign-in. To reach the app itself, go through the `health-metrics` container on homeworld.
+The site is behind Cloudflare Access, which redirects requests from here to sign-in. To reach the app itself, go through the `health-metrics` container on homeworld, with a person's email in a `Cf-Access-Authenticated-User-Email` header.

@@ -24,6 +24,12 @@ A photo in `exercise_images` shows an exercise's machine, for identifying it. Th
 
 A tip in `tips` shows on its exercise's screen when logging a new entry, until it's dismissed.
 
+## Memories
+
+A row in `memories` is something lasting the user told the chat about themselves, like their height, or about how it should act, like using simpler terms. Leave out what the app's data already records, like weight.
+
+Give a memory a `day` when the time since or until it matters, like a birthdate, an injury, or the start of a pregnancy, 280 days before the due date. Leave the date out of its text.
+
 ## Muscles
 
 The add screen recommends exercises that balance training across the muscles in `muscles`. A muscle's importance sets its share of training relative to the others. `exercise_muscles` gives how much one set of an exercise counts as a set for each muscle it works, and an exercise's `minutes_per_set` is about how long a set takes, including rest.

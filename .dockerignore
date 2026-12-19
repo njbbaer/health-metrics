@@ -4,5 +4,5 @@ node_modules
 static/app.css
 test-results
 playwright-report
-health.db*
+*.db*
 .dev

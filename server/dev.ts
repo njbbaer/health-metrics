@@ -1,49 +1,78 @@
-// Runs the app on .dev/health.db, a local copy of production's database, with a banner saying so.
+// Runs the app on copies of production's databases in .dev, one for each person, with a banner
+// saying so and for switching between people.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import { serve } from "@hono/node-server";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
+import { getCookie } from "hono/cookie";
 import { claudeAgent } from "./agent.ts";
 import { createApp } from "./app.ts";
 import { openDb } from "./db.ts";
+import { dbPath } from "./people.ts";
 
-const DB = ".dev/health.db";
+const DIR = ".dev";
+// The people's names in production's order, so the first is who the app is for until switched.
+const PEOPLE = `${DIR}/people.json`;
+const COOKIE = "dev-person";
 const port = Number(process.env.PORT ?? 8765);
 
-// Runs in the production container and writes a consistent copy of its database to stdout.
+function ssh(command: string, input?: string) {
+  return execFileSync("ssh", ["homeworld", command], { input, maxBuffer: 1024 ** 3 });
+}
+
+// Runs in the production container and writes a consistent copy of a person's database to stdout.
 // Opening it read-only means the copy can't change production.
-const SNAPSHOT = `
+const SNAPSHOT = (name: string) => `
 import { readFileSync, rmSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 const path = "/tmp/snapshot-" + process.pid + ".db";
-const db = new DatabaseSync(process.env.DB_PATH, { readOnly: true });
+const db = new DatabaseSync(process.env.DATA_DIR + "/" + ${JSON.stringify(`${name}.db`)}, { readOnly: true });
 db.exec("VACUUM INTO '" + path + "'");
 db.close();
 process.stdout.write(readFileSync(path));
 rmSync(path);
 `;
 
+// A copy of each person's database in production, by name.
 function snapshot() {
-  return execFileSync(
-    "ssh",
-    ["homeworld", "docker exec -i health-metrics node --input-type=module"],
-    { input: SNAPSHOT, maxBuffer: 1024 ** 3 },
+  const people = JSON.parse(ssh("docker exec health-metrics printenv PEOPLE").toString());
+  return new Map(
+    Object.keys(people).map((name) => [
+      name,
+      ssh("docker exec -i health-metrics node --input-type=module", SNAPSHOT(name)),
+    ]),
   );
 }
 
-// Replaces the copy, which must be closed. A new file means its creation time is when it was copied.
-function install(copy: Buffer) {
-  mkdirSync(dirname(DB), { recursive: true });
-  for (const suffix of ["-wal", "-shm"]) rmSync(DB + suffix, { force: true });
-  writeFileSync(`${DB}.tmp`, copy);
-  renameSync(`${DB}.tmp`, DB);
+// Replaces the copies, which must be closed. New files mean their creation time is when they were
+// copied.
+function install(copies: Map<string, Buffer>) {
+  rmSync(DIR, { recursive: true, force: true });
+  mkdirSync(DIR);
+  for (const [name, copy] of copies) writeFileSync(dbPath(DIR, name), copy);
+  writeFileSync(PEOPLE, JSON.stringify([...copies.keys()]));
 }
 
-if (!existsSync(DB)) install(snapshot());
-let db: DatabaseSync = openDb(DB);
-let app = createApp(db, claudeAgent(db));
+function open() {
+  const names: string[] = JSON.parse(readFileSync(PEOPLE, "utf8"));
+  return new Map(
+    names.map((name) => {
+      const db = openDb(dbPath(DIR, name));
+      return [name, { db, app: createApp(db, claudeAgent(db, name)) }];
+    }),
+  );
+}
+
+if (!existsSync(PEOPLE)) install(snapshot());
+type Person = { db: DatabaseSync; app: Hono };
+let people: Map<string, Person> = open();
+
+// The person picked in the banner, or else the first.
+function person(c: Context) {
+  const name = getCookie(c, COOKIE);
+  return name && people.has(name) ? name : ([...people.keys()][0] as string);
+}
 
 // How long ago, e.g. "5 minutes ago", in the largest whole unit up to days.
 function ago(date: Date) {
@@ -55,15 +84,26 @@ function ago(date: Date) {
   return format.format(-Math.floor(minutes / (24 * 60)), "day");
 }
 
-function banner() {
-  const copied = ago(statSync(DB).birthtime);
+// A person's name as it's shown, capitalized.
+const shown = (name: string) => name[0].toUpperCase() + name.slice(1);
+
+function banner(current: string) {
+  const copied = ago(statSync(dbPath(DIR, current)).birthtime);
+  const switches = [...people.keys()]
+    .filter((name) => name !== current)
+    .map((name) => {
+      const pick = `document.cookie = "${COOKIE}=${name}; path=/; max-age=31536000"; location.reload()`;
+      return `<button class="btn btn-sm btn-neutral" onclick='${pick}'>Switch to ${shown(name)}</button>`;
+    })
+    .join("");
   const reset = `this.disabled = true; this.textContent = "Resetting…";
     fetch("/dev/reset", { method: "POST" })
       .then((r) => (r.ok ? location.reload() : Promise.reject()))
       .catch(() => { this.textContent = "Reset failed"; })`;
   return `
     <div style="display: flex; align-items: center; gap: 0.75rem; padding: 0.375rem 1rem; background: var(--color-warning); color: var(--color-warning-content); font-size: 0.875rem">
-      <span style="flex: 1"><b>Dev</b> · copied from production ${copied}</span>
+      <span style="flex: 1"><b>Dev</b> · ${shown(current)} · Copied from production ${copied}</span>
+      ${switches}
       <button class="btn btn-sm btn-neutral" onclick='${reset}'>Reset</button>
     </div>
     <style>
@@ -74,25 +114,26 @@ function banner() {
 
 const dev = new Hono();
 
-// The fresh copy is fetched before the current one is closed, so a failed copy changes nothing.
+// The fresh copies are fetched before the current ones are closed, so a failed copy changes
+// nothing.
 dev.post("/dev/reset", (c) => {
-  const copy = snapshot();
-  db.close();
-  install(copy);
-  db = openDb(DB);
-  app = createApp(db, claudeAgent(db));
+  const copies = snapshot();
+  for (const { db } of people.values()) db.close();
+  install(copies);
+  people = open();
   return c.body(null, 204);
 });
 
 dev.all("*", async (c) => {
-  const res = await app.fetch(c.req.raw);
+  const current = person(c);
+  const res = await (people.get(current) as Person).app.fetch(c.req.raw);
   if (!res.headers.get("Content-Type")?.startsWith("text/html")) return res;
-  const html = (await res.text()).replace(/<body[^>]*>/, (body) => body + banner());
+  const html = (await res.text()).replace(/<body[^>]*>/, (body) => body + banner(current));
   const headers = new Headers(res.headers);
   headers.delete("Content-Length");
   return new Response(html, { status: res.status, headers });
 });
 
 serve({ fetch: dev.fetch, port }, (info) => {
-  console.log(`Dev server on http://localhost:${info.port}, using a copy of production`);
+  console.log(`Dev server on http://localhost:${info.port}, using copies of production`);
 });

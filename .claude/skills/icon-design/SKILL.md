@@ -9,9 +9,10 @@ description: Draw or change the app's icons in templates/index.html.
 - Follow Tabler's line style, keeping paths within 2–22.
 - Equipment uses `style="stroke:var(--icon-equipment)"` and the person the text color, drawn back to front.
 - Show a stick figure doing the movement, built like the treadmill's runner.
+- Draw the same equipment the same way in every icon.
 - Choose the view that shows what sets the exercise apart, and leave out detail that won't read at 32 px.
 - Leave a small gap between the far leg and the hip, and let feet hover about 0.6 above what they stand on.
-- Shapes overlap where one is in front of the other and otherwise stay at least 0.5 apart.
+- A shape in front of another hides it, and shapes otherwise stay at least 0.5 apart.
 - Center the visual weight horizontally.
 
 ## Working

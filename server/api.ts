@@ -50,6 +50,8 @@ export function api(db: DatabaseSync, agent: Agent) {
   });
 
   api.get("/data", (c) => c.json(loadData(db)));
+  // Answers with nothing but the version every API reply carries.
+  api.get("/version", (c) => c.body(null, 204));
 
   api.put("/exercises/:id{[0-9]+}", async (c) => {
     return c.json(found(updateExercise(db, id(c), exerciseUpdate.parse(await c.req.json()))));

@@ -67,19 +67,35 @@ test("the browser's back flashes Save too", async ({ page }) => {
   await arrive(page, "/");
 });
 
-test("after a deploy, changing screens loads the page fresh", async ({ page }) => {
-  await go(page, "/");
+/** Marks the page, and stamps the server's replies with a new version, as a deploy's restart does. */
+async function deploy(page: Page) {
   await page.evaluate(() => Object.assign(window, { oldPage: true }));
-  // A deploy restarts the server, which stamps its replies with a new version.
   await page.route("**/api/**", async (route) => {
     const response = await route.fetch();
     await route.fulfill({ response, headers: { ...response.headers(), "app-version": "new" } });
   });
-  const refreshed = page.waitForResponse("**/api/data");
+}
+
+test("after a deploy, coming back to the app loads the page fresh, keeping a form's edits", async ({
+  page,
+}) => {
+  await openLatPulldownFromFeed(page);
+  await fillFirstSet(page);
+  await deploy(page);
+  const reloaded = page.waitForEvent("load");
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  await refreshed;
-  await page.getByRole("link", { name: "Add" }).click();
-  await arrive(page, "/new");
+  await reloaded;
+  await ready(page);
+  expect(await page.evaluate(() => "oldPage" in window)).toBe(false);
+  await expect(page.getByLabel("Set 1 lb", { exact: true })).toHaveValue("100");
+});
+
+test("after a deploy, changing screens loads the page fresh", async ({ page }) => {
+  await openLatPulldownFromFeed(page);
+  await deploy(page);
+  await fillFirstSet(page);
+  await page.getByRole("button", { name: "Save" }).click();
+  await arrive(page, "/");
   await ready(page);
   expect(await page.evaluate(() => "oldPage" in window)).toBe(false);
 });

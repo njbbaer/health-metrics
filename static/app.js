@@ -925,7 +925,7 @@ function app() {
           keepForm(this.route.name);
         } else {
           this.stale = true;
-          this.refresh();
+          this.comeBack();
         }
       });
       navigation.addEventListener("navigate", (event) => {
@@ -975,6 +975,13 @@ function app() {
         this.route = FEED;
         returnToFeed();
       }
+    },
+    // After a deploy, coming back to the app loads the page fresh, with the new code. A form's
+    // unsaved edits come back with it, as on any reload.
+    async comeBack() {
+      await request("GET", "/api/version").catch(() => {});
+      if (outdated) return location.reload();
+      this.refresh();
     },
     // A reply can change the data, even after the chat closes, so the chat's stream is followed
     // until a reply still going ends, and then the data reloads.

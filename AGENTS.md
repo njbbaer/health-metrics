@@ -28,8 +28,6 @@ Start the dev server with `npm run dev` before working on the app, unless one is
 
 Keep the chat in step with the screens: anything a screen works out rather than reads from the database should reach the chat through `server/sql-functions.ts`, using the same code the screen runs. Prefer a few functions that each give a lot.
 
-Draw an icon's equipment as one path at `stroke-opacity=".75"`, and its person as one path on top in full color. A translucent color is painted once per shape, so separate translucent shapes brighten where they cross. Where equipment passes in front of the person, mask the person with it.
-
 ## Deploying
 
 Pushing to `master` deploys to production. New migrations run when the app starts, against the real data. The `health_metrics` role in `~/homeworld` runs the container.

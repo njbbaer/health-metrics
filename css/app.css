@@ -19,6 +19,11 @@
   }
 }
 
+/* The solid color icons draw equipment in, which looks like the text color at 75% on a list row. */
+:root {
+  --icon-equipment: color-mix(in srgb, var(--color-base-content) 75%, var(--color-base-200));
+}
+
 /* Hides Alpine's components until it has rendered them. */
 [x-cloak] {
   /* biome-ignore lint/complexity/noImportantStyles: it must win over display utilities. */

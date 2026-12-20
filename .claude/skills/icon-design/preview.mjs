@@ -1,5 +1,5 @@
 // Renders draft icons beside the app's, at list size and enlarged on the 24-unit grid, and prints
-// each draft's brightness-weighted horizontal center.
+// each draft's brightness-weighted horizontal center and the extent of its paths.
 // A draft is the markup inside a symbol's stroke group. Blank lines separate drafts.
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
@@ -32,7 +32,7 @@ await page.setContent(`<html data-theme="dark"><style>${css}</style>
 <body class="bg-base-100 text-base-content" style="padding:16px">
 <svg class="hidden">${sprite}${symbols.join("")}</svg>
 <div class="bg-base-200" style="display:flex;gap:16px;padding:12px;width:max-content;border-radius:8px">${[...appIds, ...draftIds].map(small).join("")}</div>
-<div style="display:flex;gap:16px;margin-top:16px">${draftIds.map(large).join("")}</div></body></html>`);
+<div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:16px">${draftIds.map(large).join("")}</div></body></html>`);
 
 for (const [i, draft] of drafts.entries()) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="0 0 24 24" color="#fff" style="--icon-equipment:rgb(255 255 255 / .75)">${draft}</svg>`;
@@ -51,7 +51,18 @@ for (const [i, draft] of drafts.entries()) {
     }
     return moment / sum / 20;
   }, svg);
-  console.log(`draft-${i}: center ${center.toFixed(2)}`);
+  const box = await page.evaluate((markup) => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.innerHTML = markup;
+    document.body.append(svg);
+    const { x, y, width, height } = svg.firstElementChild.getBBox();
+    svg.remove();
+    return { x, y, width, height };
+  }, draft);
+  const span = (a, b) => `${a.toFixed(2)}–${b.toFixed(2)}`;
+  console.log(
+    `draft-${i}: center ${center.toFixed(2)}, x ${span(box.x, box.x + box.width)}, y ${span(box.y, box.y + box.height)}`,
+  );
 }
 await page.screenshot({ path: out, fullPage: true });
 await browser.close();

@@ -1,5 +1,5 @@
-// Runs the app on copies of production's databases in .dev, one for each person, with a banner
-// saying so and for switching between people.
+// Runs the app on copies of production's databases and icons in .dev, with a banner saying so and
+// for switching between people.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
@@ -34,24 +34,32 @@ process.stdout.write(readFileSync(path));
 rmSync(path);
 `;
 
-// A copy of each person's database in production, by name.
+// Runs in the production container and writes the icons folder's files to stdout as JSON, by name.
+const ICONS = `
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+const dir = process.env.DATA_DIR + "/icons";
+const files = existsSync(dir) ? readdirSync(dir) : [];
+process.stdout.write(JSON.stringify(Object.fromEntries(files.map((file) => [file, readFileSync(dir + "/" + file, "utf8")]))));
+`;
+
+// A copy of each person's database in production, by name, and of the icons' files.
 function snapshot() {
   const people = JSON.parse(ssh("docker exec health-metrics printenv PEOPLE").toString());
-  return new Map(
-    Object.keys(people).map((name) => [
-      name,
-      ssh("docker exec -i health-metrics node --input-type=module", SNAPSHOT(name)),
-    ]),
-  );
+  const node = "docker exec -i health-metrics node --input-type=module";
+  return {
+    databases: new Map(Object.keys(people).map((name) => [name, ssh(node, SNAPSHOT(name))])),
+    icons: JSON.parse(ssh(node, ICONS).toString()) as Record<string, string>,
+  };
 }
 
-// Replaces the copies, which must be closed. New files mean their creation time is when they were
-// copied.
-function install(copies: Map<string, Buffer>) {
+// Replaces the copies, whose databases must be closed. New files mean their creation time is when
+// they were copied.
+function install({ databases, icons }: ReturnType<typeof snapshot>) {
   rmSync(DIR, { recursive: true, force: true });
-  mkdirSync(DIR);
-  for (const [name, copy] of copies) writeFileSync(dbPath(name, DIR), copy);
-  writeFileSync(PEOPLE, JSON.stringify([...copies.keys()]));
+  mkdirSync(`${DIR}/icons`, { recursive: true });
+  for (const [name, copy] of databases) writeFileSync(dbPath(name, DIR), copy);
+  for (const [file, markup] of Object.entries(icons)) writeFileSync(`${DIR}/icons/${file}`, markup);
+  writeFileSync(PEOPLE, JSON.stringify([...databases.keys()]));
 }
 
 function open() {

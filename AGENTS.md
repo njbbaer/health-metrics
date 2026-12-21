@@ -20,7 +20,11 @@ To view a photo, write it out on homeworld with `sqlite3`'s `writefile()` and co
 
 ## Chat
 
-The app's chat runs Claude through the Agent SDK. Its instructions are `prompts/CHAT.md`, then `prompts/DATA.md`, the database's schema, the SQL functions, where the app's code is, today's date, and the person's memories. It can read the app's code and no other files, since its sign-in is on the same disk. Its conversations are Claude Code sessions in `/var/lib/health-metrics/claude`.
+The app's chat runs Claude through the Agent SDK. Its instructions are `prompts/CHAT.md`, then `prompts/DATA.md`, the database's schema, the SQL functions, where the app's code is, today's date, and the person's memories. It can read the app's code and no other files, since its sign-in is on the same disk. Its conversations are Claude Code sessions in `/var/lib/health-metrics/claude`, and it draws new exercises' icons in conversations of their own there.
+
+## Icons
+
+Exercises' icons are files in `/var/lib/health-metrics/icons` on homeworld, which everyone shares, with a copy in `.dev/icons`. To draw or change one, follow `prompts/ICONS.md` and render a file of drafts, separated by blank lines, with `DATA_DIR=.dev node server/render-icons.ts <drafts> <out.png>`. Save it to production with `ssh homeworld 'cat > /var/lib/health-metrics/icons/<name>.svg' < <file>`, and set its glyph with SQL.
 
 ## Developing
 

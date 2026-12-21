@@ -6,6 +6,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import type { Agent } from "./agent.ts";
 import { api } from "./api.ts";
+import { iconsDir, savedIcons, symbols } from "./icons.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const PAGE = `${ROOT}templates/index.html`;
@@ -44,14 +45,17 @@ export function createApp(db: DatabaseSync, agent: Agent) {
   // Every other URL gets the app page, which picks the screen from the URL.
   app.get("*", async (c) => {
     c.header("Cache-Control", "no-cache");
-    return c.html(await appPage());
+    return c.html(await appPage(iconsDir(db)));
   });
 
   return app;
 }
 
-/** The app page, with a fingerprint of each static file's contents added to its URL. */
-async function appPage() {
+/**
+ * The app page, with a fingerprint of each static file's contents added to its URL and the saved
+ * icons in its sprite.
+ */
+async function appPage(icons: string | null) {
   const page = await readFile(PAGE, "utf8");
   const urls = new Set(page.match(STATIC_URL));
   const fingerprints = new Map(
@@ -59,7 +63,8 @@ async function appPage() {
   );
   return page
     .replace(STATIC_URL, (url) => `${url}?v=${fingerprints.get(url)}`)
-    .replace("{{version}}", VERSION);
+    .replace("{{version}}", VERSION)
+    .replace("{{icons}}", () => symbols(savedIcons(icons)));
 }
 
 async function fingerprint(url: string) {

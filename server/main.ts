@@ -1,5 +1,5 @@
 import { serve } from "@hono/node-server";
-import { claudeAgent } from "./agent.ts";
+import { claudeAgent, drawMissingIcons } from "./agent.ts";
 import { createApp } from "./app.ts";
 import { openDb } from "./db.ts";
 import { byEmail, dbPath, readPeople } from "./people.ts";
@@ -7,8 +7,10 @@ import { byEmail, dbPath, readPeople } from "./people.ts";
 const port = Number(process.env.PORT ?? 8765);
 const people = Object.entries(readPeople()).map(([name, email]) => {
   const db = openDb(dbPath(name));
-  return { email, db, app: createApp(db, claudeAgent(db, name)) };
+  return { name, email, db, app: createApp(db, claudeAgent(db, name)) };
 });
+// Drawings cut off by the last restart start over.
+for (const { name, db } of people) drawMissingIcons(db, name);
 
 const server = serve({ fetch: byEmail(people), port }, (info) => {
   console.log(`Listening on http://localhost:${info.port}`);

@@ -22,7 +22,7 @@ A photo in `exercise_images` shows an exercise's machine, for identifying it. Th
 
 ## Icons
 
-`exercises.glyph` names an exercise's icon by its symbol's id in `templates/index.html`, leaving out `icon-`. Give an exercise the icon that shows its movement, or leave it NULL for a dumbbell. An icon image in `exercise_images` shows instead when there is one.
+`exercises.glyph` names an exercise's icon. A new exercise gets one drawn in the background a few minutes after it's added, which shows the next time the app loads. An icon image in `exercise_images` shows instead when there is one.
 
 ## Tips
 

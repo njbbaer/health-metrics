@@ -23,6 +23,7 @@ import {
 } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 import { blobSizes, getChatPhoto, getImage, runSql } from "./db.ts";
+import { allIcons, examples, iconsDir, measure, RULES, saveIcon, sheet } from "./icons.ts";
 import { localDay, memoryList } from "./memories.ts";
 import type { ImageType } from "./schemas.ts";
 import { SQL_FUNCTIONS } from "./sql-functions.ts";
@@ -108,6 +109,7 @@ export function claudeAgent(db: DatabaseSync, person: string): Agent {
         if (!signal.aborted) throw error;
       } finally {
         signal.removeEventListener("abort", abort);
+        drawMissingIcons(db, person);
       }
     },
 
@@ -132,6 +134,58 @@ export function claudeAgent(db: DatabaseSync, person: string): Agent {
       await deleteSession(original, { dir });
     },
   };
+}
+
+// New exercises' icons are drawn by the chat in conversations of its own, which no one reads, one
+// at a time so each sees the last. A drawing that fails isn't tried again until the app restarts.
+let drawing = Promise.resolve();
+const tried = new Set<string>();
+
+/** Draws an icon for each of the person's exercises that shows none, after any drawings queued. */
+export function drawMissingIcons(db: DatabaseSync, person: string) {
+  drawing = drawing
+    .then(async () => {
+      for (;;) {
+        const exercise = missingIcons(db).find(({ id }) => !tried.has(`${person}/${id}`));
+        if (!exercise) return;
+        tried.add(`${person}/${exercise.id}`);
+        try {
+          await drawIcon(db, person, exercise);
+        } catch (error) {
+          console.error(`Drawing an icon for ${person}'s ${exercise.name} failed:`, error);
+        }
+      }
+    })
+    .catch((error) => console.error(`Finding ${person}'s exercises without icons failed:`, error));
+}
+
+type Exercise = { id: number; name: string };
+
+/** Shown exercises without an icon image whose glyph names no icon. */
+export function missingIcons(db: DatabaseSync) {
+  const names = new Set(allIcons(iconsDir(db)).map((icon) => icon.name));
+  const exercises = db
+    .prepare(
+      `SELECT id, name, glyph FROM exercises WHERE NOT hidden AND NOT EXISTS
+        (SELECT 1 FROM exercise_images WHERE exercise_id = exercises.id AND kind = 'icon')`,
+    )
+    .all() as (Exercise & { glyph: string | null })[];
+  return exercises.filter(({ glyph }) => !glyph || !names.has(glyph));
+}
+
+/** Has the chat give the exercise an icon, in a conversation of its own that no one reads. */
+export async function drawIcon(db: DatabaseSync, person: string, { id, name }: Exercise) {
+  const dir = join(tmpdir(), "health-metrics-icons", person);
+  mkdirSync(dir, { recursive: true });
+  const request = `Exercise ${id}, ${name}, needs an icon. No one reads this conversation, so instead of replying, give the exercise an icon: use one that fits, or draw one, and set its glyph.`;
+  for await (const message of query({
+    prompt: request,
+    options: { ...options(db, dir), effort: "max", includePartialMessages: false },
+  })) {
+    if (message.type === "result" && message.is_error) throw new Error(message.subtype);
+  }
+  const row = db.prepare("SELECT glyph FROM exercises WHERE id = ?").get(id);
+  console.log(`${person}'s ${name} has the icon ${row?.glyph ?? "none"}.`);
 }
 
 async function* prompt(
@@ -175,7 +229,16 @@ export function options(db: DatabaseSync, dir: string): Options {
     tools: ["WebSearch", "WebFetch", "Read", "Grep", "Glob"],
     mcpServers: { app: appTools(db) },
     // A Read rule covers Grep and Glob too, and a path starting with // is absolute.
-    allowedTools: ["mcp__app__sql", "mcp__app__photo", "WebSearch", "WebFetch", `Read(/${CODE}**)`],
+    allowedTools: [
+      "mcp__app__sql",
+      "mcp__app__photo",
+      "mcp__app__icons",
+      "mcp__app__render",
+      "mcp__app__save_icon",
+      "WebSearch",
+      "WebFetch",
+      `Read(/${CODE}**)`,
+    ],
     disallowedTools: [`Read(/${CODE}node_modules/**)`],
     permissionMode: "dontAsk",
     includePartialMessages: true,
@@ -243,8 +306,53 @@ function appTools(db: DatabaseSync) {
           return { content: [{ type: "image", data, mimeType: photo.contentType }] };
         },
       ),
+      tool(
+        "icons",
+        "Shows the rules for drawing icons, every icon's markup, and all of them at real size. Call it before drawing or changing an icon. It and render give everything needed to draw, so there's no need to read the app's code.",
+        {},
+        async () => {
+          const icons = examples(iconsDir(db));
+          const list = icons.map(({ name, markup }) => `- ${name}: \`${markup}\``).join("\n");
+          const rules = readFileSync(RULES, "utf8").trim();
+          const text = `${rules}\n\n## Current Icons\n\nIn the image's order, ten to a row.\n\n${list}`;
+          return { content: [{ type: "text", text }, pngResult(sheet(icons))] };
+        },
+      ),
+      tool(
+        "render",
+        "Renders drafts of icons, each the markup inside an icon's stroke group. Shows them at real size after every current icon, and then each enlarged on the 24-unit grid. Gives each one's visual center and extent.",
+        { drafts: z.array(z.string()).min(1) },
+        async ({ drafts }) => {
+          try {
+            const png = sheet(examples(iconsDir(db)), drafts);
+            const text = drafts.map((draft, i) => `Draft ${i + 1}: ${measure(draft)}`).join("\n");
+            return { content: [pngResult(png), { type: "text", text }] };
+          } catch (error) {
+            return { ...textResult((error as Error).message), isError: true };
+          }
+        },
+      ),
+      tool(
+        "save_icon",
+        "Saves an icon's markup under a name, replacing any icon of that name. Set an exercise's glyph to the name to use it.",
+        { name: z.string(), markup: z.string() },
+        async ({ name, markup }) => {
+          const dir = iconsDir(db);
+          if (!dir) return { ...textResult("There's no icons folder."), isError: true };
+          try {
+            saveIcon(dir, name, markup);
+            return textResult(`Saved ${name}.`);
+          } catch (error) {
+            return { ...textResult((error as Error).message), isError: true };
+          }
+        },
+      ),
     ],
   });
+}
+
+function pngResult(png: Buffer) {
+  return { type: "image" as const, data: png.toString("base64"), mimeType: "image/png" };
 }
 
 function textResult(text: string) {
@@ -262,6 +370,9 @@ function textResult(text: string) {
 // What the chat shows while each tool runs.
 const TOOL_STATUS: Record<string, string> = {
   mcp__app__photo: "Looking at a photo",
+  mcp__app__icons: "Looking at icons",
+  mcp__app__render: "Drawing an icon",
+  mcp__app__save_icon: "Saving an icon",
   WebSearch: "Searching the web",
   WebFetch: "Reading a page",
   Read: "Reading the app's code",

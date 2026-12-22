@@ -220,7 +220,7 @@ async function* prompt(
 
 export function options(db: DatabaseSync, dir: string): Options {
   return {
-    model: "claude-opus-5-5",
+    model: "claude-opus-5-6",
     cwd: dir,
     // Rendered for each reply, so instruction changes apply to conversations already going.
     systemPrompt: { type: "custom", prompt: instructions(db), snapshot: false },

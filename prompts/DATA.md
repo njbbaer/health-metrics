@@ -51,6 +51,12 @@ Give each new exercise its muscles and minutes per set in the production databas
 - Add a muscle only when being low on it would call for a different exercise. Keep its name short enough for a pill.
 - Minutes per set are 4 for heavy barbell and dumbbell compounds, 3 for machine compounds and carries, and 2, the default, for isolation exercises.
 
+## Practice
+
+`exercises.practice`, from 0 to 1, brings an exercise back in recommendations the longer it goes undone. It's how much a set counts as practice of the exercise itself, where 1 is as much as a full set for an average muscle.
+
+Most exercises have 0, the default. Give practice only to a handful the user wants to stay good at for themselves, like free-weight lifts for practical strength, since each takes turns from the rest. Start at 0.15, which brings a lift back about every 3 to 5 sessions.
+
 ## Exercise Names
 
 - Names are "Equipment movement" in sentence case and singular, e.g. "Dumbbell hammer curl". Equipment is a word like barbell, dumbbell, trap bar, cable, or machine. The movement is its common name.

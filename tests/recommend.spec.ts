@@ -10,6 +10,7 @@ const exercise = (id: number, worked: [number, number][], minutesPerSet = 1) => 
   id,
   name: `E${id}`,
   minutesPerSet,
+  practice: 0,
   muscles: worked.map(([muscleId, fraction]): MuscleWorked => ({ muscleId, fraction })),
 });
 const entry = (exerciseId: number, day: string, sets: number) => ({
@@ -71,6 +72,44 @@ test("an exercise scores by the priorities of the muscles it works, per minute",
   expect(exerciseOn(db, "2026-12-08", 1)?.score).toBeCloseTo(
     1 / ((4 * Math.exp(-1 / 7)) / 1.5 + 0.25),
   );
+});
+
+test("practice adds a need that only the exercise's own sets meet", () => {
+  const db = {
+    muscles: [muscle(1)],
+    exercises: [
+      exercise(1, [[1, 1]]),
+      { ...exercise(2, [[1, 1]], 2), practice: 0.2 },
+      { ...exercise(3, []), practice: 0.1 },
+    ],
+    entries: [entry(1, "2026-11-30", 4)],
+  };
+  // Another exercise's sets count for the muscle, but not as practice.
+  const priority = 1 / (4 * Math.exp(-1) + 0.25);
+  expect(exerciseOn(db, today, 1)?.score).toBeCloseTo(priority);
+  expect(exerciseOn(db, today, 2)?.practiceNeed).toBeCloseTo(0.2 / 0.25);
+  expect(exerciseOn(db, today, 2)?.score).toBeCloseTo((priority + 0.2 / 0.25) / 2);
+  // Practice is enough for a score without any muscles.
+  expect(exerciseOn(db, today, 3)?.score).toBeCloseTo(0.1 / 0.25);
+
+  db.entries.push(entry(2, "2026-11-30", 2));
+  expect(exerciseOn(db, today, 2)?.practiceNeed).toBeCloseTo(0.2 / (2 * Math.exp(-1) + 0.25));
+});
+
+test("practice is due when its need stands out from the muscles'", () => {
+  const db = {
+    muscles: [muscle(1)],
+    exercises: [
+      exercise(1, [[1, 1]]),
+      { ...exercise(2, [[1, 1]]), practice: 0.2 },
+      { ...exercise(3, [[1, 1]]), practice: 0.05 },
+    ],
+    entries: [entry(1, today, 4)],
+  };
+  // The only muscle's priority is about 0.24, so practice stands out from about 0.29.
+  expect(exerciseOn(db, today, 1)?.practiceDue).toBe(false);
+  expect(exerciseOn(db, today, 2)?.practiceDue).toBe(true);
+  expect(exerciseOn(db, today, 3)?.practiceDue).toBe(false);
 });
 
 test("a hidden exercise isn't listed and its pills don't count, but its sets still do", () => {

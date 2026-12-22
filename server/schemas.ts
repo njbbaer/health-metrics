@@ -89,10 +89,12 @@ export type Muscle = { id: number; name: string; importance: number };
 export type MuscleWorked = { muscleId: number; fraction: number };
 // An exercise's glyph names one of the drawn icons or is null. Its icon and photo are their URLs or
 // null, its tips are those not yet dismissed, oldest first, and its muscles come most worked first.
-// A set takes about `minutesPerSet` with rest.
+// A set takes about `minutesPerSet` with rest. `practice` is how much a set counts as practice of
+// the exercise itself, from 0 to 1.
 export type Exercise = ExerciseInput & {
   id: number;
   minutesPerSet: number;
+  practice: number;
   hidden: boolean;
   glyph: string | null;
   icon: string | null;

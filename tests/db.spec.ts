@@ -34,7 +34,7 @@ test("migrations run once, and a reopened database keeps its data", () => {
     db.close();
 
     const reopened = openDb(path);
-    expect(reopened.prepare("PRAGMA user_version").get()).toEqual({ user_version: 9 });
+    expect(reopened.prepare("PRAGMA user_version").get()).toEqual({ user_version: 10 });
     expect(loadData(reopened).exercises.map((e) => e.name)).toEqual(["Bicep Curl"]);
     reopened.close();
   } finally {
@@ -77,6 +77,7 @@ test("exercise names are unique regardless of case", () => {
     kind: "weighted",
     notes: "Rope",
     minutesPerSet: 2,
+    practice: 0,
     hidden: false,
     glyph: null,
     icon: null,
@@ -203,6 +204,9 @@ test("an exercise's muscles load most worked first, and a set takes 2 minutes un
   ]);
   expect(exercises[0].minutesPerSet).toBe(2);
   expect(() => db.exec("UPDATE exercise_muscles SET fraction = 1.5")).toThrow(/CHECK constraint/);
+  db.exec("UPDATE exercises SET practice = 0.15");
+  expect(loadData(db).exercises[0].practice).toBe(0.15);
+  expect(() => db.exec("UPDATE exercises SET practice = 1.5")).toThrow(/CHECK constraint/);
 });
 
 test("weigh-ins are created, updated, and deleted", () => {

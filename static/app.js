@@ -199,6 +199,7 @@ function addPage() {
       glyph: glyphOf(ex),
       score: recommended.get(ex.id).score,
       pills: recommended.get(ex.id).pills,
+      practiceDue: recommended.get(ex.id).practiceDue,
       ...recency(newest(entriesByExercise.get(ex.id) ?? [])),
     }));
   // Cardio and weigh-ins have a row of their own at the top, in fixed places.

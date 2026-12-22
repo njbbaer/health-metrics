@@ -9,8 +9,8 @@ const FADE_DAYS = 7;
 // Recent sets per share every muscle counts as having. Small next to what light training leaves,
 // and large next to what's left after a long break, which then barely matters.
 const K = 0.25;
-// A muscle is highlighted at this many times the median priority of the muscles shown as pills.
-const STANDOUT = 1.5;
+// A muscle is highlighted at this many times the average priority of the muscles shown as pills.
+const STANDOUT = 1.25;
 // The least a muscle can be worked and still show as a pill.
 const PILL_FRACTION = 0.75;
 
@@ -33,8 +33,8 @@ export function recommendations(db, today) {
   const shown = [
     ...new Set(listed.flatMap((e) => e.muscles.filter(isPill).map((m) => m.muscleId))),
   ];
-  const cutoff = STANDOUT * median(shown.map((id) => priority.get(id)));
-  const highlighted = new Set(shown.filter((id) => priority.get(id) >= cutoff));
+  const average = shown.reduce((sum, id) => sum + priority.get(id), 0) / shown.length;
+  const highlighted = new Set(shown.filter((id) => priority.get(id) >= STANDOUT * average));
   // How much a minute of the exercise would help.
   const score = (exercise) => {
     if (!exercise.muscles.length || doneToday.has(exercise.id)) return null;
@@ -77,10 +77,4 @@ function recentSets(db, today) {
     }
   }
   return recent;
-}
-
-function median(values) {
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }

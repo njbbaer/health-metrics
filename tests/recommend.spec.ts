@@ -117,10 +117,10 @@ test("exercises come best first with unscored ones last, and muscles by priority
   expect(ids(muscles)).toEqual([2, 1, 3]);
 });
 
-test("pills show the muscles worked at least 0.75, highlighting those 1.5 times the median", () => {
+test("pills show the muscles worked at least 0.75, highlighting those 1.25 times the average", () => {
   const db = {
-    // Trained equally, priorities follow importance, and the median is M3's to M5's. M2 is above it
-    // but doesn't stand out. M6 stands out most but never shows as a pill.
+    // Trained equally, priorities follow importance. M2 is above the average of M1 to M5 but
+    // doesn't stand out. M6 stands out most but never shows as a pill.
     muscles: [muscle(1, 2), muscle(2, 1.4), muscle(3), muscle(4), muscle(5), muscle(6, 4)],
     exercises: [
       exercise(1, [
@@ -144,10 +144,21 @@ test("pills show the muscles worked at least 0.75, highlighting those 1.5 times 
   expect(muscleOn(db, today, 1)?.highlighted).toBe(true);
   expect(muscleOn(db, today, 6)?.highlighted).toBe(false);
 
-  // Once M1 is trained, nothing stands out.
-  db.entries.push(entry(1, today, 4));
+  // Once M1 and M2 are trained a lot, M3 stands out instead.
+  db.entries.push(entry(1, today, 12));
   expect(exerciseOn(db, today, 1)?.pills).toEqual([
     { name: "M1", highlighted: false },
     { name: "M2", highlighted: false },
   ]);
+  expect(exerciseOn(db, today, 2)?.pills).toEqual([{ name: "M3", highlighted: true }]);
+});
+
+test("nothing is highlighted when every muscle needs work equally", () => {
+  const db = {
+    muscles: [muscle(1), muscle(2)],
+    exercises: [exercise(1, [[1, 1]]), exercise(2, [[2, 1]])],
+    entries: [],
+  };
+  expect(muscleOn(db, today, 1)?.highlighted).toBe(false);
+  expect(muscleOn(db, today, 2)?.highlighted).toBe(false);
 });

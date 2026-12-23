@@ -442,6 +442,12 @@ function exercisePage(route) {
         }
       },
 
+      // Every muscle the exercise works, most worked first, and how much as a percent of a full set.
+      muscles: exercise.muscles.map(({ muscleId, fraction }) => ({
+        name: db.muscles.find((m) => m.id === muscleId).name,
+        percent: Math.round(fraction * 100),
+      })),
+
       usesPlates: exercise.plateSides > 0,
       bothSides: exercise.plateSides === 2,
       // The plates for the latest set with a weight, or before there is one, last time's first set.

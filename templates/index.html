@@ -421,6 +421,18 @@
                       <span class="mb-1 block px-1 text-xs uppercase tracking-wide text-base-content/75">Note</span>
                       <textarea class="textarea w-full text-base" rows="3" x-model="draft.notes"></textarea>
                     </label>
+                    <div x-show="muscles.length">
+                      <div class="mb-1 px-1 text-xs uppercase tracking-wide text-base-content/75">Muscles</div>
+                      <!-- Each pill is filled by how much of a full set the exercise is for the muscle. -->
+                      <ul aria-label="Muscles" class="flex flex-wrap gap-1.5">
+                        <template x-for="muscle in muscles" :key="muscle.name">
+                          <li class="badge badge-lg badge-neutral muscle" :style="{ '--worked': `${muscle.percent}%` }">
+                            <span x-text="muscle.name"></span>
+                            <span class="sr-only" x-text="`${muscle.percent}%`"></span>
+                          </li>
+                        </template>
+                      </ul>
+                    </div>
                     <div>
                       <div class="mb-1 px-1 text-xs uppercase tracking-wide text-base-content/75">Tips</div>
                       <ul x-show="draft.tips.length" aria-label="Tips" class="mb-2 space-y-2">

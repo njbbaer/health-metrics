@@ -401,3 +401,16 @@ test.describe("when an upload fails", () => {
     });
   });
 });
+
+test("editing an exercise shows every muscle it works, most worked first", async ({ page }) => {
+  const muscles = page.getByRole("dialog").getByRole("list", { name: "Muscles" });
+  await go(page, "/entries/new?exercise=1");
+  await page.getByRole("button", { name: "Edit exercise" }).click();
+  await expect(muscles.getByRole("listitem")).toHaveText([/Lats\s*100%/, /Biceps\s*50%/]);
+
+  // Pull-ups have no muscles.
+  await go(page, "/entries/new?exercise=5");
+  await page.getByRole("button", { name: "Edit exercise" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(muscles).toBeHidden();
+});

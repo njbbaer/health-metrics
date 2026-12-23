@@ -3,6 +3,7 @@
 
 import type { SQLOutputValue } from "node:sqlite";
 import { cardioTotals } from "../static/cardio.js";
+import { platesFor } from "../static/plates.js";
 import { recommendations } from "../static/recommend.js";
 import { MARGIN, trend } from "../static/trend.js";
 import type { Data } from "./db.ts";
@@ -55,6 +56,18 @@ export const SQL_FUNCTIONS: SqlFunction[] = [
         duration: c.duration,
         ...cardioTotals(c, data.weighIns),
       }));
+    },
+  },
+  {
+    name: "plates",
+    args: ["weight", "sides"],
+    description:
+      "The plates to load for `weight` lb split over `sides`, an exercise's `plate_sides` of 1 or 2, as its screen shows them for the latest set: `plates`, the fewest on each side from 45, 25, 10, 5, and 2.5 lb, and `weight`, what they make on all sides, which is less than asked when plates can't make it exactly or it takes more than 20 a side.",
+    call(_data, weight, sides) {
+      if (typeof weight !== "number" || (sides !== 1 && sides !== 2)) {
+        throw new Error("Expected a weight in lb and 1 or 2 sides");
+      }
+      return platesFor(weight, sides);
     },
   },
 ];

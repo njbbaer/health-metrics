@@ -11,6 +11,7 @@ const exercise = (id: number, worked: [number, number][], minutesPerSet = 1) => 
   name: `E${id}`,
   minutesPerSet,
   practice: 0,
+  plateSides: 0,
   muscles: worked.map(([muscleId, fraction]): MuscleWorked => ({ muscleId, fraction })),
 });
 const entry = (exerciseId: number, day: string, sets: number) => ({

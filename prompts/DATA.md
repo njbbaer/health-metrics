@@ -8,6 +8,10 @@
 - Sets of `weighted` exercises have `weight_lb` and `reps`. Sets of `bodyweight` exercises have `reps`, and sets of `timed` exercises have `duration_s`. For those two kinds, `weight_lb` is NULL when nothing was added and negative for assist, where −50 means 50 lb of assist. A set's other columns are NULL.
 - Reps and durations are per side for exercises done one side at a time.
 
+## Plates
+
+`exercises.plate_sides` is how many places an exercise's plates go: 2 when they're split between two sides, as on a bar or most plate-loaded machines, 1 when they all go in one place, as on a T-bar row, and 0, the default, without plates. Set it on each new exercise that uses plates. Its screen then shows the plates to load for the latest set, or for last time's first set before one has a weight.
+
 ## Cardio
 
 Steps, distance, and calories aren't stored. `static/cardio.js` works them out from the intervals: distance from the treadmill's speed, steps from the stairstepper's step rate at each level, and excess calories, above resting, from the work at the weight of the nearest weigh-in.

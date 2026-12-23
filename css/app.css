@@ -24,6 +24,47 @@
   --icon-equipment: color-mix(in srgb, var(--color-base-content) 75%, var(--color-base-200));
 }
 
+/* A plate in the plate hint. Its digits wrap to stack, except on the 2.5, which is too short. */
+.plate {
+  display: grid;
+  grid-template-columns: min-content;
+  place-content: center;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--icon-equipment);
+  color: var(--color-base-300);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  word-break: break-all;
+
+  &[data-lb="45"] {
+    width: 20px;
+    height: 64px;
+  }
+  &[data-lb="25"] {
+    width: 19px;
+    height: 52px;
+  }
+  &[data-lb="10"] {
+    width: 18px;
+    height: 42px;
+  }
+  &[data-lb="5"] {
+    width: 17px;
+    height: 32px;
+  }
+  &[data-lb="2.5"] {
+    width: 17px;
+    height: 26px;
+    font-size: 9px;
+    letter-spacing: -0.3px;
+    word-break: normal;
+  }
+}
+
 /* Hides Alpine's components until it has rendered them. */
 [x-cloak] {
   /* biome-ignore lint/complexity/noImportantStyles: it must win over display utilities. */

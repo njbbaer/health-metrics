@@ -62,7 +62,7 @@ export function sameData(a, b) {
   return JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 }
 
-function fmtNum(n) {
+export function fmtNum(n) {
   return num(n) === null ? "—" : Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
 }
 

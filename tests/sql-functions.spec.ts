@@ -109,3 +109,12 @@ test("cardio_totals gives every session's steps or miles and calories, from its 
   expect(sessions[0].steps).toBeCloseTo(1830);
   expect(sessions[1].miles).toBeCloseTo(3);
 });
+
+test("plates gives the exercise screen's plates for a weight", () => {
+  const db = openDb(":memory:");
+  expect(JSON.parse(value(db, "SELECT plates(190, 2)") as string)).toEqual({
+    plates: [45, 45, 5],
+    weight: 190,
+  });
+  expect(() => runSql(db, "SELECT plates(190, 0)")).toThrow("1 or 2 sides");
+});

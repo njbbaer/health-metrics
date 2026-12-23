@@ -10,6 +10,7 @@ import {
   daysAgo,
   fetchData,
   fmtDuration,
+  fmtNum,
   fmtSigned,
   getData,
   isoDay,
@@ -26,6 +27,7 @@ import {
   weighInParts,
 } from "./data.js";
 import { Marked } from "./marked.js";
+import { platesFor } from "./plates.js";
 import { recommendations } from "./recommend.js";
 import {
   FEED,
@@ -445,6 +447,24 @@ function exercisePage(route) {
         } catch (error) {
           this.error = `Couldn't dismiss the tip. ${problem(error)}`;
         }
+      },
+
+      usesPlates: exercise.plateSides > 0,
+      bothSides: exercise.plateSides === 2,
+      // The plates for the latest set with a weight, or before there is one, last time's first set.
+      // The bar is empty when there's neither.
+      get plateHint() {
+        const latest = this.rows.findLast((row) => num(row.weight) !== null);
+        const target = num((latest ?? this.last?.sets[0])?.weight);
+        if (target === null) return { label: "Plates", plates: [], description: "No plates" };
+        const { plates, weight } = platesFor(target, exercise.plateSides);
+        const total = weight === target ? fmtNum(target) : `${fmtNum(weight)} of ${fmtNum(target)}`;
+        const side = this.bothSides ? " on each side" : "";
+        return {
+          label: `Plates · ${total} lb`,
+          plates,
+          description: plates.length ? plates.join(", ") + side : "No plates",
+        };
       },
 
       history() {

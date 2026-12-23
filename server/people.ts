@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { Hono } from "hono";
 import { z } from "zod";
 
-const EMAIL_HEADER = "Cf-Access-Authenticated-User-Email";
+export const EMAIL_HEADER = "Cf-Access-Authenticated-User-Email";
 
 // Each person's name, which names their files, and the email they sign in with.
 const peopleInput = z.record(z.string().regex(/^[a-z]+$/), z.email());

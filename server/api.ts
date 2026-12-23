@@ -132,6 +132,12 @@ export function api(db: DatabaseSync, agent: Agent) {
     return c.json({ day: date, notes });
   });
 
+  // For changes made outside the app, which it doesn't see.
+  api.post("/icons/draw-missing", (c) => {
+    agent.drawMissingIcons();
+    return c.body(null, 202);
+  });
+
   api.route("/chat", chat(agent, db));
 
   api.all("*", () => {

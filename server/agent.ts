@@ -61,6 +61,8 @@ export type Agent = {
   clear(): Promise<void>;
   /** Takes the user's message with this id out of the conversation, with everything after it. */
   takeBack(id: string): Promise<void>;
+  /** Starts drawing an icon for each exercise that shows none, without waiting for them. */
+  drawMissingIcons(): void;
 };
 
 // Sessions are filed by the directory they ran in, so each person's chat runs in an empty one of
@@ -132,6 +134,10 @@ export function claudeAgent(db: DatabaseSync, person: string): Agent {
         ? (await forkSession(original, { dir, upToMessageId: before.uuid })).sessionId
         : null;
       await deleteSession(original, { dir });
+    },
+
+    drawMissingIcons() {
+      drawMissingIcons(db, person);
     },
   };
 }

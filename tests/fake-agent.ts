@@ -3,13 +3,18 @@ import type { Agent, AgentEvent, ChatMessage, UserMessage } from "../server/agen
 /** How a reply goes, as the events it gives for the user's message. */
 export type Reply = (message: UserMessage, signal: AbortSignal) => AsyncIterable<AgentEvent>;
 
-export type FakeAgent = Agent & { conversation: ChatMessage[]; replies: Reply[] };
+export type FakeAgent = Agent & {
+  conversation: ChatMessage[];
+  replies: Reply[];
+  iconChecks: number;
+};
 
 /** A stand-in for Claude that gives the replies a test puts in `replies`, then echoes messages. */
 export function fakeAgent(): FakeAgent {
   return {
     conversation: [],
     replies: [],
+    iconChecks: 0,
     async history() {
       return structuredClone(this.conversation);
     },
@@ -33,6 +38,9 @@ export function fakeAgent(): FakeAgent {
         (message) => message.role === "user" && message.id === id,
       );
       if (at >= 0) this.conversation.splice(at);
+    },
+    drawMissingIcons() {
+      this.iconChecks++;
     },
   };
 }

@@ -226,6 +226,14 @@ test("the data load returns every record", async () => {
   });
 });
 
+test("a request has the agent draw missing icons", async () => {
+  const agent = fakeAgent();
+  const app = createApp(openDb(":memory:"), agent);
+  const response = await app.request("/api/icons/draw-missing", { method: "POST" });
+  expect(response.status).toBe(202);
+  expect(agent.iconChecks).toBe(1);
+});
+
 test("API responses are never cached", async () => {
   const app = createApp(openDb(":memory:"), fakeAgent());
   for (const path of ["/api/data", "/api/nope"]) {

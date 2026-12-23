@@ -250,7 +250,7 @@
             </header>
 
             <main class="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-contain">
-              <form id="record-form" class="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-4 pt-2 pb-6 short:flex-none short:pb-4" @submit.prevent="save()">
+              <form id="record-form" class="mx-auto flex w-full max-w-md flex-1 flex-col gap-3 px-4 pt-2 pb-6 short:flex-none short:pb-4" @submit.prevent="save()">
               <template x-if="r.name === 'entry'">
                 <ul x-show="tips.length" aria-label="Tips" class="space-y-2">
                   <template x-for="tip in tips" :key="tip.id">

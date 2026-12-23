@@ -3,10 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { missingIcons } from "../server/agent.ts";
-import { createApp } from "../server/app.ts";
 import { createExercise, openDb } from "../server/db.ts";
 import { iconsDir, measure, saveIcon, sheet } from "../server/icons.ts";
-import { fakeAgent } from "./fake-agent.ts";
+import { test as base } from "./fixtures.ts";
+import { box, go } from "./helpers.ts";
+import { seed } from "./seed.ts";
 
 const RAISE =
   '<path style="stroke:var(--icon-equipment)" d="M2.5 5.3h3M4 5.3v6M2.5 11.3h3M18.5 5.3h3M20 5.3v6M18.5 11.3h3"/><path d="M11 3a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M12 7.25v4.25l-2.5 10M12 11.5l2.5 10M12 7.25h-3.5l-2.5 .5l-2 .55M12 7.25h3.5l2.5 .5l2 .55"/>';
@@ -19,17 +20,37 @@ function dbWithIcons() {
   return { db: openDb(join(dir, "nate.db")), dir };
 }
 
-test("saved icons join the app's own in the page's sprite", async () => {
-  const { db, dir } = dbWithIcons();
-  try {
-    const page = await (await createApp(db, fakeAgent()).request("/")).text();
-    expect(page).toContain('<symbol id="icon-dumbbell"');
-    expect(page).toContain(`<symbol id="icon-dumbbell-lateral-raise" viewBox="0 0 24 24"><g `);
-    expect(page).toContain(RAISE);
-  } finally {
+const appTest = base.extend({
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright requires a destructuring pattern.
+  db: async ({}, use) => {
+    const { db, dir } = dbWithIcons();
+    seed(db);
+    await use(db);
     db.close();
     rmSync(dir, { recursive: true });
-  }
+  },
+});
+
+appTest("new and redrawn icons show on coming back to the app", async ({ page, db }) => {
+  const setGlyph = db.prepare("UPDATE exercises SET glyph = ? WHERE name = 'Bicep Curl'");
+  const dir = iconsDir(db) as string;
+  const comeBack = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  const icon = page.getByRole("link", { name: "Bicep Curl" }).first().locator("svg use").first();
+  const symbol = page.locator("#icon-cable-curl path");
+
+  setGlyph.run("dumbbell-lateral-raise");
+  await go(page, "/");
+  await expect(icon).toHaveAttribute("href", "#icon-dumbbell-lateral-raise");
+
+  saveIcon(dir, "cable-curl", '<path d="M2 12h20"/>');
+  setGlyph.run("cable-curl");
+  await comeBack();
+  await expect(icon).toHaveAttribute("href", "#icon-cable-curl");
+  expect((await box(icon)).width).toBeGreaterThan(0);
+
+  saveIcon(dir, "cable-curl", '<path d="M12 2v20"/>');
+  await comeBack();
+  await expect(symbol).toHaveAttribute("d", "M12 2v20");
 });
 
 test("an icon is saved only with a plain name and nothing but shapes", () => {

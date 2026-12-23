@@ -26,6 +26,7 @@ import {
   updateExercise,
   updateWeighIn,
 } from "./db.ts";
+import { iconsDir, savedIcons, symbols } from "./icons.ts";
 import {
   cardioInput,
   day,
@@ -49,7 +50,10 @@ export function api(db: DatabaseSync, agent: Agent) {
     if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store");
   });
 
-  api.get("/data", (c) => c.json(loadData(db)));
+  // The saved icons come along as symbols, so new and redrawn ones show when the data reloads.
+  api.get("/data", (c) => {
+    return c.json({ ...loadData(db), icons: symbols(savedIcons(iconsDir(db))) });
+  });
   // Answers with nothing but the version every API reply carries.
   api.get("/version", (c) => c.body(null, 204));
 

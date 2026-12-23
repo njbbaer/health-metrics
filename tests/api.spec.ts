@@ -223,6 +223,7 @@ test("the data load returns every record", async () => {
     weighIns: [{ id: 1, day, weight: 182.4, notes: "", createdAt }],
     weightTargets: [],
     dayNotes: {},
+    icons: "",
   });
 });
 

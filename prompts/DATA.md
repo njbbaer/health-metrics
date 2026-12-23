@@ -22,7 +22,7 @@ A photo in `exercise_images` shows an exercise's machine, for identifying it. Th
 
 ## Icons
 
-`exercises.glyph` names an exercise's icon. A new exercise gets one drawn in the background a few minutes after it's added, which shows the next time the app loads. An icon image in `exercise_images` shows instead when there is one.
+`exercises.glyph` names an exercise's icon. A new exercise gets one drawn in the background a few minutes after it's added, which shows the next time the app's data reloads, as on leaving the chat or coming back to the app. An icon image in `exercise_images` shows instead when there is one.
 
 ## Tips
 

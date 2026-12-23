@@ -19,12 +19,19 @@ export function fetchData() {
 }
 
 export async function loadData() {
-  data = Alpine.reactive(await fetchData());
+  data = Alpine.reactive(showIcons(await fetchData()));
+}
+
+// Puts the saved icons that came with the data on the page, and returns the rest. Screens look for
+// an exercise's icon there, so it's done before they get the data.
+function showIcons({ icons, ...rest }) {
+  document.getElementById("saved-icons").innerHTML = icons;
+  return rest;
 }
 
 // Puts fresh data in place of the old, keeping the same object so the screens showing it update.
 export function replaceData(fresh) {
-  Object.assign(data, fresh);
+  Object.assign(data, showIcons(fresh));
 }
 
 export function getData() {

@@ -46,7 +46,7 @@ export const allIcons = (dir: string | null) => [...appIcons(), ...savedIcons(di
 export const examples = (dir: string | null) =>
   allIcons(dir).filter(({ name }) => name !== "dumbbell" && name !== "weigh-in");
 
-/** Symbols for the page's sprite. */
+/** The icons as symbols for the page. */
 export function symbols(icons: Icon[]) {
   return icons
     .map(

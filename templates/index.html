@@ -12,7 +12,8 @@
   <link href="/static/app.css" rel="stylesheet">
   <script type="module" src="/static/app.js"></script>
 </head>
-<body class="h-dvh bg-base-100 text-base-content">
+<!-- In the installed app, Chrome on Android can make dvh taller than the screen, so the height is in svh. -->
+<body class="h-svh bg-base-100 text-base-content">
   <!-- Line icons drawn at 24 px. The dumbbell, treadmill, and scale are from Tabler (MIT), and the dumbbell is the one Tabler calls "barbell". Exercises' icons are added when the data loads. -->
   <svg class="hidden" xmlns="http://www.w3.org/2000/svg">
     <symbol id="icon-dumbbell" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path style="stroke:var(--icon-equipment)" d="M2 12h1M6 8h-2a1 1 0 0 0 -1 1v6a1 1 0 0 0 1 1h2M6 7v10a1 1 0 0 0 1 1h1a1 1 0 0 0 1 -1v-10a1 1 0 0 0 -1 -1h-1a1 1 0 0 0 -1 1M9 12h6M15 7v10a1 1 0 0 0 1 1h1a1 1 0 0 0 1 -1v-10a1 1 0 0 0 -1 -1h-1a1 1 0 0 0 -1 1M18 8h2a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-2M22 12h-1"/></g></symbol>

@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { addTip, getImage, loadData, setImage } from "../server/db.ts";
+import { addTip, getPhoto, loadData } from "../server/db.ts";
 import { expect, test } from "./fixtures.ts";
 import { arrive, box, go, image, ready, setDate } from "./helpers.ts";
 
@@ -161,44 +161,23 @@ test("cancel discards edits", async ({ page }) => {
   await expect(page.locator("dialog[open]").getByLabel("Name")).toHaveValue("Lat Pulldown");
 });
 
-test("icon is shrunk and shown on the Add screen", async ({ page }) => {
-  const dialog = await openEdit(page, 2);
-  const icon = await image(page, "icon.png", 1024, 1024, "image/png");
-  await dialog.locator("input[type=file]:not([capture])").setInputFiles(icon);
-  await expect(dialog.getByRole("button", { name: "Replace" })).toBeVisible();
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(page.locator("header img")).toBeVisible();
-  const size = await page.locator("header img").evaluate(async (img: HTMLImageElement) => {
-    await img.decode();
-    return [img.naturalWidth, img.naturalHeight];
-  });
-  expect(size).toEqual([256, 256]);
-  await go(page, "/new");
-  await expect(
-    page.locator("main:visible .list-row", { hasText: "Incline DB Press" }).locator("img"),
-  ).toBeVisible();
-});
-
 test("photo is shrunk, kept, and removed", async ({ page, db }) => {
   const dialog = await openEdit(page, 1);
   const photo = await image(page, "machine.jpg", 3000, 4000, "image/jpeg");
   await dialog.locator("input[capture]").setInputFiles(photo);
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
-  expect(getImage(db, 1, "photo")?.contentType).toBe("image/webp");
+  expect(getPhoto(db, 1)?.contentType).toBe("image/webp");
   await page.reload();
   await ready(page);
   await page.getByRole("button", { name: "Edit exercise" }).click();
   await expect(dialog.getByRole("button", { name: "Retake" })).toBeVisible();
-  const size = await dialog
-    .locator("img")
-    .last()
-    .evaluate(async (img: HTMLImageElement) => {
-      await img.decode();
-      return [img.naturalWidth, img.naturalHeight];
-    });
+  const size = await dialog.locator("img").evaluate(async (img: HTMLImageElement) => {
+    await img.decode();
+    return [img.naturalWidth, img.naturalHeight];
+  });
   expect(size).toEqual([1659, 2212]);
-  await dialog.getByRole("button", { name: "Remove" }).last().click();
+  await dialog.getByRole("button", { name: "Remove" }).click();
   await dialog.getByRole("button", { name: "Save" }).click();
   await page.getByRole("button", { name: "Edit exercise" }).click();
   await expect(dialog.getByRole("button", { name: "Take photo" })).toBeVisible();
@@ -375,21 +354,19 @@ test.describe("when an upload fails", () => {
     expect(loadData(db).exercises[0].tips.map((t) => t.text)).toEqual(["First", "Second"]);
   });
 
-  test("saving the exercise again doesn't upload an image that saved", async ({ page }) => {
+  test("saving the exercise again doesn't upload a photo that saved", async ({ page }) => {
     const dialog = await openEdit(page, 1);
-    const icon = await image(page, "icon.png", 64, 64, "image/png");
-    await dialog.locator("input[type=file]:not([capture])").setInputFiles(icon);
-    await expect(dialog.getByRole("button", { name: "Replace" })).toBeVisible();
     const photo = await image(page, "machine.jpg", 40, 30, "image/jpeg");
-    await dialog.locator("input[capture]").setInputFiles(photo);
+    await dialog.locator("input[type=file]").setInputFiles(photo);
     await expect(dialog.getByRole("button", { name: "Retake" })).toBeVisible();
-    let iconUploads = 0;
-    await page.route("**/api/exercises/1/images/icon", (route) => {
-      iconUploads += 1;
+    await dialog.getByLabel("New tip").fill("Go up 5 lb");
+    let uploads = 0;
+    await page.route("**/api/exercises/1/photo", (route) => {
+      uploads += 1;
       return route.continue();
     });
     await page.route(
-      "**/api/exercises/1/images/photo",
+      "**/api/exercises/1/tips",
       (route) => route.fulfill({ status: 500, json: { error: "Something went wrong" } }),
       { times: 1 },
     );
@@ -397,17 +374,14 @@ test.describe("when an upload fails", () => {
     await expect(dialog.getByRole("alert")).toBeVisible();
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog).toBeHidden();
-    expect(iconUploads).toBe(1);
+    expect(uploads).toBe(1);
   });
 
   test("saving the exercise again only redoes what didn't save", async ({ page, db }) => {
-    const icon = await image(page, "icon.png", 64, 64, "image/png");
-    setImage(db, 1, "icon", new Uint8Array(icon.buffer), icon.mimeType);
     const dialog = await openEdit(page, 1);
     await dialog.getByLabel("Name").fill("Wide Lat Pulldown");
-    await dialog.getByRole("button", { name: "Remove" }).click();
     await page.route(
-      "**/api/exercises/1/images/photo",
+      "**/api/exercises/1/photo",
       (route) => route.fulfill({ status: 500, json: { error: "Something went wrong" } }),
       { times: 1 },
     );
@@ -423,7 +397,6 @@ test.describe("when an upload fails", () => {
     await expect(dialog).toBeHidden();
     expect(loadData(db).exercises.find((e) => e.id === 1)).toMatchObject({
       name: "Wide Lat Pulldown",
-      icon: null,
       photo: expect.stringMatching(/\/photo\?v=/),
     });
   });

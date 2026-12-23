@@ -43,13 +43,13 @@ import {
 } from "./router.js";
 import { trend } from "./trend.js";
 
-// How each kind of image is shrunk before it's uploaded. Icons are only shown small. Claude
-// scales a 4:3 photo down to 2212 px on its long side, so a photo needs no more.
-const SHRINK = { icon: { size: 256, quality: 0.9 }, photo: { size: 2212, quality: 0.8 } };
+// The long side photos are shrunk to before they're uploaded. Claude scales a 4:3 photo down to
+// this, so it needs no more.
+const PHOTO_SIZE = 2212;
 
-async function shrinkImage(blob, { size, quality }) {
+async function shrinkPhoto(blob) {
   const bitmap = await createImageBitmap(blob);
-  const scale = Math.min(1, size / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, PHOTO_SIZE / Math.max(bitmap.width, bitmap.height));
   const canvas = new OffscreenCanvas(
     Math.round(bitmap.width * scale),
     Math.round(bitmap.height * scale),
@@ -58,7 +58,7 @@ async function shrinkImage(blob, { size, quality }) {
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  return canvas.convertToBlob({ type: "image/webp", quality });
+  return canvas.convertToBlob({ type: "image/webp", quality: 0.8 });
 }
 
 // The glyph an exercise shows: its own when drawn, and otherwise the dumbbell.
@@ -95,7 +95,6 @@ function feedDays(db) {
       key: `e${e.id}`,
       createdAt: e.createdAt,
       href: `/entries/${e.id}`,
-      icon: ex.icon,
       glyph: glyphOf(ex),
       title: ex.name,
       parts: setParts(e.sets, ex.kind),
@@ -197,7 +196,6 @@ function addPage() {
       key: `e${ex.id}`,
       name: ex.name,
       href: `/entries/new?exercise=${ex.id}`,
-      icon: ex.icon,
       glyph: glyphOf(ex),
       score: recommended.get(ex.id).score,
       pills: recommended.get(ex.id).pills,
@@ -252,8 +250,6 @@ function formBase({ record, collection, path, keep }, screen) {
   let pristine;
   const base = {
     record,
-    // The header shows the icon when there is one, and otherwise the glyph.
-    icon: null,
     canSave: true,
     today: isoDay(0),
     day: record ? record.day : isoDay(0),
@@ -421,16 +417,13 @@ function exercisePage(route) {
       get title() {
         return exercise.name;
       },
-      get icon() {
-        return exercise.icon;
-      },
       glyph: glyphOf(exercise),
       fields: SET_FIELDS[exercise.kind],
       rows: [],
       get canSave() {
         return this.rows.length > 0;
       },
-      // The exercise dialog's edits. An image is undefined when unchanged and null when removed.
+      // The exercise dialog's edits. The photo is undefined when unchanged and null when removed.
       // `tips` has null ids on new ones, `dismissed` the ids to dismiss, and `tip` the one typed.
       draft: { name: "", notes: "", tips: [], dismissed: [], tip: "" },
       editBusy: false,
@@ -497,9 +490,7 @@ function exercisePage(route) {
         this.draft = {
           name: exercise.name,
           notes: exercise.notes,
-          icon: undefined,
           photo: undefined,
-          iconUrl: exercise.icon,
           photoUrl: exercise.photo,
           tips: exercise.tips.map(keyed),
           dismissed: [],
@@ -511,16 +502,16 @@ function exercisePage(route) {
         // showModal focuses the name field, which would open the keyboard.
         this.$refs.editDialog.focus();
       },
-      async imageChosen(event, kind) {
+      async photoChosen(event) {
         const file = event.target.files[0];
         event.target.value = "";
         if (!file) return;
-        // Save waits while the image is shrunk, so it can't save without it.
+        // Save waits while the photo is shrunk, so it can't save without it.
         this.editBusy = true;
         this.editError = "";
         try {
-          this.draft[kind] = await shrinkImage(file, SHRINK[kind]);
-          this.draft[`${kind}Url`] = URL.createObjectURL(this.draft[kind]);
+          this.draft.photo = await shrinkPhoto(file);
+          this.draft.photoUrl = URL.createObjectURL(this.draft.photo);
         } catch {
           this.editError = "Couldn't read that image.";
         } finally {
@@ -536,9 +527,9 @@ function exercisePage(route) {
         if (tip.id !== null) this.draft.dismissed.push(tip.id);
         this.draft.tips = this.draft.tips.filter((t) => t.key !== tip.key);
       },
-      removeImage(kind) {
-        this.draft[kind] = null;
-        this.draft[`${kind}Url`] = null;
+      removePhoto() {
+        this.draft.photo = null;
+        this.draft.photoUrl = null;
       },
       async saveEdit() {
         const name = this.draft.name.trim();
@@ -555,7 +546,7 @@ function exercisePage(route) {
         this.addDraftTip();
         this.editBusy = true;
         // Each change applies once the server has it, so saving after a failure redoes only the
-        // rest. The name goes first, so a duplicate is caught before any image uploads.
+        // rest. The name goes first, so a duplicate is caught before the photo uploads.
         try {
           Object.assign(
             exercise,
@@ -564,15 +555,13 @@ function exercisePage(route) {
               notes: this.draft.notes,
             }),
           );
-          for (const kind of ["icon", "photo"]) {
-            const url = `/api/exercises/${exercise.id}/images/${kind}`;
-            if (this.draft[kind] === null && exercise[kind]) {
-              await request("DELETE", url);
-              exercise[kind] = null;
-            } else if (this.draft[kind]) {
-              Object.assign(exercise, await request("PUT", url, this.draft[kind]));
-              this.draft[kind] = undefined;
-            }
+          const photoPath = `/api/exercises/${exercise.id}/photo`;
+          if (this.draft.photo === null && exercise.photo) {
+            await request("DELETE", photoPath);
+            exercise.photo = null;
+          } else if (this.draft.photo) {
+            Object.assign(exercise, await request("PUT", photoPath, this.draft.photo));
+            this.draft.photo = undefined;
           }
           for (const id of this.draft.dismissed) {
             await request("DELETE", `/api/tips/${id}`);
@@ -843,7 +832,7 @@ function chatPage() {
       this.problem = "";
       try {
         for (const file of files) {
-          const blob = await shrinkImage(file, SHRINK.photo);
+          const blob = await shrinkPhoto(file);
           this.photos.push({ blob, url: URL.createObjectURL(blob) });
         }
       } catch {

@@ -13,14 +13,14 @@ import {
   DuplicateNameError,
   deleteCardio,
   deleteEntry,
-  deleteImage,
+  deletePhoto,
   deleteWeighIn,
   dismissTip,
   getExercise,
-  getImage,
+  getPhoto,
   loadData,
   setDayNote,
-  setImage,
+  setPhoto,
   updateCardio,
   updateEntry,
   updateExercise,
@@ -34,7 +34,6 @@ import {
   entryInput,
   exerciseUpdate,
   IMAGE_TYPES,
-  type ImageKind,
   tipInput,
   weighInInput,
 } from "./schemas.ts";
@@ -44,7 +43,7 @@ const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 export function api(db: DatabaseSync, agent: Agent) {
   const api = new Hono();
 
-  // Browsers may otherwise answer from cache, as on back and forward. Images set their own caching.
+  // Browsers may otherwise answer from cache, as on back and forward. Photos set their own caching.
   api.use(async (c, next) => {
     await next();
     if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store");
@@ -68,12 +67,11 @@ export function api(db: DatabaseSync, agent: Agent) {
   });
   api.delete("/tips/:id{[0-9]+}", (c) => deleted(c, dismissTip(db, id(c))));
 
-  // An image's URL changes when it's replaced, so a URL with a version is kept for a year. Each
-  // person's images share URLs, so only their browser keeps them, not Cloudflare.
-  const imagePath = "/exercises/:id{[0-9]+}/images/:kind{icon|photo}";
-  const kind = (c: Context) => c.req.param("kind") as ImageKind;
-  api.get(imagePath, (c) => {
-    const { image, contentType } = found(getImage(db, id(c), kind(c)));
+  // A photo's URL changes when it's replaced, so a URL with a version is kept for a year. Each
+  // person's photos share URLs, so only their browser keeps them, not Cloudflare.
+  const photoPath = "/exercises/:id{[0-9]+}/photo";
+  api.get(photoPath, (c) => {
+    const { image, contentType } = found(getPhoto(db, id(c)));
     c.header("Content-Type", contentType);
     c.header(
       "Cache-Control",
@@ -82,7 +80,7 @@ export function api(db: DatabaseSync, agent: Agent) {
     return c.body(new Uint8Array(image));
   });
   api.put(
-    imagePath,
+    photoPath,
     bodyLimit({
       maxSize: MAX_IMAGE_BYTES,
       onError: (c) => c.json({ error: "The image is larger than 20 MB" }, 413),
@@ -95,10 +93,10 @@ export function api(db: DatabaseSync, agent: Agent) {
       found(getExercise(db, id(c)));
       const bytes = new Uint8Array(await c.req.arrayBuffer());
       if (!bytes.length) throw new HTTPException(400, { message: "The image is empty" });
-      return c.json(setImage(db, id(c), kind(c), bytes, contentType));
+      return c.json(setPhoto(db, id(c), bytes, contentType));
     },
   );
-  api.delete(imagePath, (c) => deleted(c, deleteImage(db, id(c), kind(c))));
+  api.delete(photoPath, (c) => deleted(c, deletePhoto(db, id(c))));
 
   // An entry's sets are checked against its exercise's kind.
   async function entryBody(c: Context) {

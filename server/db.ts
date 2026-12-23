@@ -9,7 +9,6 @@ import type {
   EntrySet,
   Exercise,
   ExerciseInput,
-  ImageKind,
   Muscle,
   WeighIn,
   WeighInInput,
@@ -117,7 +116,6 @@ function firstStatement(db: DatabaseSync, sql: string) {
 // muscles, an entry's sets, and a session's intervals come back in order as JSON arrays.
 const EXERCISE = `SELECT id, name, kind, coalesce(notes, '') AS notes,
   minutes_per_set AS minutesPerSet, practice, plate_sides AS plateSides, hidden, glyph,
-  (SELECT created_at FROM exercise_images WHERE exercise_id = exercises.id AND kind = 'icon') AS icon,
   (SELECT created_at FROM exercise_images WHERE exercise_id = exercises.id AND kind = 'photo') AS photo,
   (SELECT json_group_array(json_object('id', tips.id, 'text', tips.text) ORDER BY tips.id)
     FROM tips WHERE exercise_id = exercises.id AND dismissed_at IS NULL) AS tips,
@@ -142,7 +140,7 @@ const WEIGH_IN = `SELECT id, day, weight_lb AS weight, coalesce(notes, '') AS no
 type Row = Record<string, SQLOutputValue>;
 
 function toExercise({ hidden, tips, muscles, ...exercise }: Row) {
-  return withImageUrls({
+  return withPhotoUrl({
     ...exercise,
     hidden: hidden === 1,
     tips: JSON.parse(tips as string),
@@ -181,14 +179,11 @@ export function getExercise(db: DatabaseSync, id: number) {
   return row && toExercise(row);
 }
 
-// Turns each image's saved time into the URL it's served at. A replaced image gets a new URL,
-// so browsers can cache images for good.
-function withImageUrls(exercise: Exercise): Exercise {
-  const url = (kind: ImageKind) => {
-    const savedAt = exercise[kind];
-    return savedAt && `/api/exercises/${exercise.id}/images/${kind}?v=${Date.parse(savedAt)}`;
-  };
-  return { ...exercise, icon: url("icon"), photo: url("photo") };
+// Turns the photo's saved time into the URL it's served at. A replaced photo gets a new URL, so
+// browsers can cache photos for good.
+function withPhotoUrl(exercise: Exercise): Exercise {
+  const { id, photo } = exercise;
+  return { ...exercise, photo: photo && `/api/exercises/${id}/photo?v=${Date.parse(photo)}` };
 }
 
 export function createExercise(db: DatabaseSync, exercise: ExerciseInput) {
@@ -350,35 +345,34 @@ export function deleteWeighIn(db: DatabaseSync, id: number) {
   return db.prepare("DELETE FROM weigh_ins WHERE id = ?").run(id).changes > 0;
 }
 
-/** Stores an exercise's icon or photo, replacing any it had, and returns the exercise. */
-export function setImage(
+/** Stores an exercise's photo, replacing any it had, and returns the exercise. */
+export function setPhoto(
   db: DatabaseSync,
   exerciseId: number,
-  kind: ImageKind,
   image: Uint8Array,
   contentType: string,
 ) {
   db.prepare(
-    `INSERT INTO exercise_images (exercise_id, kind, image, content_type) VALUES (?, ?, ?, ?)
+    `INSERT INTO exercise_images (exercise_id, kind, image, content_type) VALUES (?, 'photo', ?, ?)
       ON CONFLICT (exercise_id, kind) DO UPDATE SET image = excluded.image,
         content_type = excluded.content_type, created_at = excluded.created_at`,
-  ).run(exerciseId, kind, image, contentType);
+  ).run(exerciseId, image, contentType);
   return getExercise(db, exerciseId) as Exercise;
 }
 
-export function getImage(db: DatabaseSync, exerciseId: number, kind: ImageKind) {
+export function getPhoto(db: DatabaseSync, exerciseId: number) {
   return db
     .prepare(
-      "SELECT image, content_type AS contentType FROM exercise_images WHERE exercise_id = ? AND kind = ?",
+      "SELECT image, content_type AS contentType FROM exercise_images WHERE exercise_id = ? AND kind = 'photo'",
     )
-    .get(exerciseId, kind) as { image: Uint8Array; contentType: string } | undefined;
+    .get(exerciseId) as { image: Uint8Array; contentType: string } | undefined;
 }
 
-export function deleteImage(db: DatabaseSync, exerciseId: number, kind: ImageKind) {
+export function deletePhoto(db: DatabaseSync, exerciseId: number) {
   return (
     db
-      .prepare("DELETE FROM exercise_images WHERE exercise_id = ? AND kind = ?")
-      .run(exerciseId, kind).changes > 0
+      .prepare("DELETE FROM exercise_images WHERE exercise_id = ? AND kind = 'photo'")
+      .run(exerciseId).changes > 0
   );
 }
 

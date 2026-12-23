@@ -22,7 +22,7 @@ import {
   tool,
 } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
-import { blobSizes, getChatPhoto, getImage, runSql } from "./db.ts";
+import { blobSizes, getChatPhoto, getPhoto, runSql } from "./db.ts";
 import { allIcons, examples, iconsDir, measure, RULES, saveIcon, sheet } from "./icons.ts";
 import { localDay, memoryList } from "./memories.ts";
 import type { ImageType } from "./schemas.ts";
@@ -167,14 +167,11 @@ export function drawMissingIcons(db: DatabaseSync, person: string) {
 
 type Exercise = { id: number; name: string };
 
-/** Shown exercises without an icon image whose glyph names no icon. */
+/** Shown exercises whose glyph names no icon. */
 export function missingIcons(db: DatabaseSync) {
   const names = new Set(allIcons(iconsDir(db)).map((icon) => icon.name));
   const exercises = db
-    .prepare(
-      `SELECT id, name, glyph FROM exercises WHERE NOT hidden AND NOT EXISTS
-        (SELECT 1 FROM exercise_images WHERE exercise_id = exercises.id AND kind = 'icon')`,
-    )
+    .prepare("SELECT id, name, glyph FROM exercises WHERE NOT hidden")
     .all() as (Exercise & { glyph: string | null })[];
   return exercises.filter(({ glyph }) => !glyph || !names.has(glyph));
 }
@@ -306,7 +303,7 @@ function appTools(db: DatabaseSync) {
         "Shows the photo of an exercise's machine.",
         { exercise_id: z.int() },
         async ({ exercise_id }) => {
-          const photo = getImage(db, exercise_id, "photo");
+          const photo = getPhoto(db, exercise_id);
           if (!photo) return { ...textResult("That exercise has no photo."), isError: true };
           const data = Buffer.from(photo.image).toString("base64");
           return { content: [{ type: "image", data, mimeType: photo.contentType }] };

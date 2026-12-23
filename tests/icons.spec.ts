@@ -82,14 +82,10 @@ test("an exercise misses an icon when it's shown and its glyph names none", () =
     const raise = add("Dumbbell lateral raise");
     const curl = add("Cable curl");
     const press = add("Machine press");
-    const row = add("Cable row");
     const hidden = add("Old machine");
     db.prepare("UPDATE exercises SET glyph = ? WHERE id = ?").run("dumbbell-lateral-raise", raise);
     db.prepare("UPDATE exercises SET glyph = 'gone' WHERE id = ?").run(press);
     db.prepare("UPDATE exercises SET hidden = 1 WHERE id = ?").run(hidden);
-    db.prepare(
-      "INSERT INTO exercise_images (exercise_id, kind, image, content_type) VALUES (?, 'icon', x'00', 'image/png')",
-    ).run(row);
     expect(iconsDir(db)).toBe(join(dir, "icons"));
     expect(missingIcons(db).map(({ id }) => id)).toEqual([curl, press]);
   } finally {

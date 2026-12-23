@@ -81,7 +81,6 @@ test("exercise names are unique regardless of case", () => {
     plateSides: 0,
     hidden: false,
     glyph: null,
-    icon: null,
     photo: null,
     tips: [],
     muscles: [],

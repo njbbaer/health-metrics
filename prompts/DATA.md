@@ -22,11 +22,11 @@ A row in `weight_targets` is the rate of weight change aimed for, in lb a week a
 
 ## Photos
 
-A photo in `exercise_images` shows an exercise's machine, for identifying it. The app caches an image by its `created_at`, so a replaced image needs a new one.
+A photo in `exercise_images` shows an exercise's machine, for identifying it. The app caches a photo by its `created_at`, so a replaced photo needs a new one.
 
 ## Icons
 
-`exercises.glyph` names an exercise's icon. A new exercise gets one drawn in the background a few minutes after it's added, which shows the next time the app's data reloads, as on leaving the chat or coming back to the app. An icon image in `exercise_images` shows instead when there is one.
+`exercises.glyph` names an exercise's icon. A new exercise gets one drawn in the background a few minutes after it's added, which shows the next time the app's data reloads, as on leaving the chat or coming back to the app.
 
 ## Tips
 

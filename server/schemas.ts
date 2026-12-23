@@ -79,18 +79,17 @@ export type CardioInput = z.infer<typeof cardioInput>;
 export type CardioInterval = CardioInput["intervals"][number];
 export type WeighInInput = z.infer<typeof weighInInput>;
 
-export type ImageKind = "icon" | "photo";
-// The types of image Claude reads, which exercise images and chat photos are kept to.
+// The types of image Claude reads, which exercises' and chat photos are kept to.
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"] as const;
 export type ImageType = (typeof IMAGE_TYPES)[number];
 export type Tip = { id: number; text: string };
 export type Muscle = { id: number; name: string; importance: number };
 // How much one set of an exercise counts as a set for a muscle, where 1 is a full set.
 export type MuscleWorked = { muscleId: number; fraction: number };
-// An exercise's glyph names one of the drawn icons or is null. Its icon and photo are their URLs or
-// null, its tips are those not yet dismissed, oldest first, and its muscles come most worked first.
-// A set takes about `minutesPerSet` with rest. `practice` is how much a set counts as practice of
-// the exercise itself, from 0 to 1. `plateSides` is how many places its plates go, 0 without any.
+// An exercise's glyph names one of the drawn icons or is null. Its photo is its URL or null, its
+// tips are those not yet dismissed, oldest first, and its muscles come most worked first. A set
+// takes about `minutesPerSet` with rest. `practice` is how much a set counts as practice of the
+// exercise itself, from 0 to 1. `plateSides` is how many places its plates go, 0 without any.
 export type Exercise = ExerciseInput & {
   id: number;
   minutesPerSet: number;
@@ -98,7 +97,6 @@ export type Exercise = ExerciseInput & {
   plateSides: number;
   hidden: boolean;
   glyph: string | null;
-  icon: string | null;
   photo: string | null;
   tips: Tip[];
   muscles: MuscleWorked[];

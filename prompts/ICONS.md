@@ -10,7 +10,8 @@ An exercise's icon is a line drawing on a 24-unit grid, shown at 32 px. Its mark
 - Draw the same equipment the same way in every icon, and the figure in the same proportions.
 - Bend joints at natural angles rather than right angles.
 - Choose the view that shows what sets the exercise apart, and leave out detail that won't read at 32 px.
-- Leave a small gap between the far leg and the hip, and let feet hover about 0.6 above what they stand on.
+- When the legs are well apart and one is in front of the other, leave a small gap between the hip and the leg behind.
+- Let feet hover about 0.6 above what they stand on.
 - A shape in front of another hides it, and shapes otherwise stay at least 0.5 apart. A hand covers what it grips.
 - Center the visual weight horizontally.
 

@@ -4,14 +4,20 @@ import { recommendations } from "../static/recommend.js";
 
 const today = "2026-12-07";
 
-const muscle = (id: number, importance = 1) => ({ id, name: `M${id}`, importance });
+const muscle = (id: number, importance = 1, size = 0.5) => ({
+  id,
+  name: `M${id}`,
+  importance,
+  size,
+});
 // Muscles are given as [muscle id, fraction] pairs.
-const exercise = (id: number, worked: [number, number][], minutesPerSet = 1) => ({
+const exercise = (id: number, worked: [number, number][]) => ({
   id,
   name: `E${id}`,
-  minutesPerSet,
   practice: 0,
   plateSides: 0,
+  oneSided: false,
+  strain: 0,
   muscles: worked.map(([muscleId, fraction]): MuscleWorked => ({ muscleId, fraction })),
 });
 const entry = (exerciseId: number, day: string, sets: number) => ({
@@ -48,31 +54,81 @@ test("a muscle's recent sets are those up to the day, faded and counted by fract
   expect(muscleOn(db, today, 1)?.recentSets).toBeCloseTo(0.5 * (4 * Math.exp(-1) + 2));
 });
 
-test("an exercise scores by the priorities of the muscles it works, per minute", () => {
+// An exercise's score before it's divided by its cost.
+const benefit = (db: Db, day: string, id: number) => {
+  const { score, cost } = exerciseOn(db, day, id) ?? {};
+  return score * cost;
+};
+
+test("a set costs more for bigger muscles, strain, and a second side", () => {
+  const db = {
+    muscles: [muscle(1, 1, 1), muscle(2, 1, 0.5)],
+    exercises: [
+      exercise(1, [
+        [1, 1],
+        [2, 0.5],
+      ]),
+      { ...exercise(2, [[2, 1]]), strain: 0.5 },
+      { ...exercise(3, [[2, 1]]), oneSided: true },
+    ],
+    entries: [],
+  };
+  const costs = [0.7 + 0.4 * 1.25, 0.9 + 0.25, 0.9 + 0.5];
+  for (const [i, cost] of costs.entries()) {
+    expect(exerciseOn(db, today, i + 1)?.cost).toBeCloseTo(cost);
+  }
+  expect(exerciseOn(db, today, 3)?.score).toBeCloseTo(1 / 0.25 / 1.4);
+});
+
+test("plates cost by the heaviest set the latest time, or 100 lb before the first", () => {
+  const lifted = (id: number, exerciseId: number, day: string, ...weights: number[]) => ({
+    id,
+    exerciseId,
+    day,
+    sets: weights.map((weight) => ({ weight, reps: 10, duration: null })),
+  });
+  const db = {
+    muscles: [muscle(1)],
+    exercises: [{ ...exercise(1, [[1, 1]]), plateSides: 2 }, exercise(2, [[1, 1]])],
+    // The app adds an entry for an earlier day to the end.
+    entries: [
+      lifted(1, 1, "2026-12-04", 150, 180, 160),
+      lifted(2, 1, "2026-12-08", 0),
+      lifted(3, 2, "2026-12-04", 300),
+      lifted(4, 1, "2026-12-01", 200),
+    ],
+  };
+  expect(exerciseOn(db, "2026-11-30", 1)?.cost).toBeCloseTo(0.9 + 0.1);
+  expect(exerciseOn(db, today, 1)?.cost).toBeCloseTo(0.9 + 0.18);
+  // An empty bar has no plates to load.
+  expect(exerciseOn(db, "2026-12-08", 1)?.cost).toBeCloseTo(0.9);
+  // Weight that isn't plates doesn't count.
+  expect(exerciseOn(db, today, 2)?.cost).toBeCloseTo(0.9);
+});
+
+test("an exercise scores by the priorities of the muscles it works, over its cost", () => {
   const db = {
     muscles: [muscle(1, 1.5), muscle(2, 0.5)],
     exercises: [
       exercise(1, [[1, 1]]),
-      exercise(2, [[2, 1]], 2),
+      { ...exercise(2, [[2, 1]]), oneSided: true },
       exercise(3, [[1, 0.5]]),
       exercise(4, []),
     ],
     entries: [] as ReturnType<typeof entry>[],
   };
-  // With nothing trained, every muscle is as far from its share. A set of the second takes 2
-  // minutes. An exercise that works no muscles isn't scored.
-  expect(exerciseOn(db, today, 1)?.score).toBeCloseTo(1 / 0.25);
-  expect(exerciseOn(db, today, 2)?.score).toBeCloseTo(1 / 0.25 / 2);
+  // With nothing trained, every muscle is as far from its share, but the second exercise costs
+  // more. An exercise that works no muscles isn't scored.
+  expect(exerciseOn(db, today, 1)?.score).toBeCloseTo(1 / 0.25 / 0.9);
+  expect(exerciseOn(db, today, 2)?.score).toBeCloseTo(1 / 0.25 / 1.4);
   expect(exerciseOn(db, today, 4)?.score).toBeNull();
 
   // Training a muscle lowers every exercise that works it, by how much each works it. An exercise
   // done today isn't scored again until tomorrow.
   db.entries.push(entry(1, today, 4));
   expect(exerciseOn(db, today, 1)?.score).toBeNull();
-  expect(exerciseOn(db, today, 3)?.score).toBeCloseTo(0.5 / (4 / 1.5 + 0.25));
-  expect(exerciseOn(db, "2026-12-08", 1)?.score).toBeCloseTo(
-    1 / ((4 * Math.exp(-1 / 7)) / 1.5 + 0.25),
-  );
+  expect(benefit(db, today, 3)).toBeCloseTo(0.5 / (4 / 1.5 + 0.25));
+  expect(benefit(db, "2026-12-08", 1)).toBeCloseTo(1 / ((4 * Math.exp(-1 / 7)) / 1.5 + 0.25));
 });
 
 test("practice adds a need that only the exercise's own sets meet", () => {
@@ -80,18 +136,18 @@ test("practice adds a need that only the exercise's own sets meet", () => {
     muscles: [muscle(1)],
     exercises: [
       exercise(1, [[1, 1]]),
-      { ...exercise(2, [[1, 1]], 2), practice: 0.2 },
+      { ...exercise(2, [[1, 1]]), practice: 0.2 },
       { ...exercise(3, []), practice: 0.1 },
     ],
     entries: [entry(1, "2026-11-30", 4)],
   };
   // Another exercise's sets count for the muscle, but not as practice.
   const priority = 1 / (4 * Math.exp(-1) + 0.25);
-  expect(exerciseOn(db, today, 1)?.score).toBeCloseTo(priority);
+  expect(benefit(db, today, 1)).toBeCloseTo(priority);
   expect(exerciseOn(db, today, 2)?.practiceNeed).toBeCloseTo(0.2 / 0.25);
-  expect(exerciseOn(db, today, 2)?.score).toBeCloseTo((priority + 0.2 / 0.25) / 2);
+  expect(benefit(db, today, 2)).toBeCloseTo(priority + 0.2 / 0.25);
   // Practice is enough for a score without any muscles.
-  expect(exerciseOn(db, today, 3)?.score).toBeCloseTo(0.1 / 0.25);
+  expect(benefit(db, today, 3)).toBeCloseTo(0.1 / 0.25);
 
   db.entries.push(entry(2, "2026-11-30", 2));
   expect(exerciseOn(db, today, 2)?.practiceNeed).toBeCloseTo(0.2 / (2 * Math.exp(-1) + 0.25));

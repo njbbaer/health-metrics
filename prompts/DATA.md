@@ -48,22 +48,28 @@ Write each memory as one short declarative fact. When the time since or until a 
 
 ## Muscles
 
-The add screen recommends exercises that balance training across the muscles in `muscles`. A muscle's importance sets its share of training relative to the others. `exercise_muscles` gives how much one set of an exercise counts as a set for each muscle it works, and an exercise's `minutes_per_set` is about how long a set takes, including rest.
+The add screen recommends exercises that balance training across the muscles in `muscles`. A muscle's importance sets its share of training relative to the others. `exercise_muscles` gives how much one set of an exercise counts as a set for each muscle it works.
 
 An importance of 1 is a typical muscle, and 2 aims for twice its sets. Most are 0.5 to 1.5. Go up to 3 only for a few muscles the user has a particular reason to focus on. Don't tune importance to get a muscle highlighted, since a highlight only means it's behind the others right now.
 
-Give each new exercise its muscles and minutes per set in the production database, as for any other data change:
+Give each new exercise its muscles, and the columns under Set Cost, in the production database, as for any other data change:
 
 - 1 is a full set, as much as a set of an exercise aimed at that muscle. A muscle that assists gets about 0.5, as in fractional set counting. Muscles holding a heavy load, like grip on a deadlift, get some credit, as do muscles working hard to brace or balance, like the abductors in a split squat. Leave out muscles that only lightly steady the body.
 - Judge from the exercise's machine and setup, and from growth studies over muscle-activity ones where they exist. Check the values against published research.
-- The muscle list is the same for everyone. Change a muscle's importance to fit the user, but don't add or remove muscles.
-- Minutes per set are 4 for heavy barbell and dumbbell compounds, 3 for machine compounds and carries, and 2, the default, for isolation exercises.
+- The muscle list is the same for everyone. Change a muscle's importance to fit the user, but don't add or remove muscles or change their sizes.
+
+## Set Cost
+
+Recommendations divide what a set gives by its cost in time and energy, where a hard set of leg curls is about 1 and a trap bar deadlift about 2.5. The app works out the cost, which `recommendations()` gives, from the exercise's muscles, the plates last used, and two columns to set:
+
+- `one_sided` is 1 when a set is done on one side and then the other, like a split squat. Alternating sides each rep, like a hammer curl, is 0.
+- `strain`, from 0 to 1, is how much the whole body braces against a heavy load, beyond the muscles worked. A heavy deadlift is 1, a barbell row is about 0.5, and most exercises are 0, including machines and dumbbells.
 
 ## Practice
 
 `exercises.practice`, from 0 to 1, brings an exercise back in recommendations the longer it goes undone. It's how much a set counts as practice of the exercise itself, where 1 is as much as a full set for an average muscle.
 
-Most exercises have 0, the default. Give practice only to a handful the user wants to stay good at for themselves, like free-weight lifts for practical strength, since each takes turns from the rest. Start at 0.15, which brings a lift back about every 3 to 5 sessions.
+Most exercises have 0, the default. Give practice only to a handful the user wants to stay good at for themselves, like free-weight lifts for practical strength, since each takes turns from the rest. Start at 0.15, or up to 0.5 for a costly lift the user wants to do often to raise their numbers. How often that brings a lift back depends on its cost and how many exercises they do a session, so don't promise a schedule.
 
 ## Exercise Names
 

@@ -83,18 +83,21 @@ export type WeighInInput = z.infer<typeof weighInInput>;
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"] as const;
 export type ImageType = (typeof IMAGE_TYPES)[number];
 export type Tip = { id: number; text: string };
-export type Muscle = { id: number; name: string; importance: number };
+// A muscle's size is relative to the glutes or quads.
+export type Muscle = { id: number; name: string; importance: number; size: number };
 // How much one set of an exercise counts as a set for a muscle, where 1 is a full set.
 export type MuscleWorked = { muscleId: number; fraction: number };
 // An exercise's glyph names one of the drawn icons or is null. Its photo is its URL or null, its
-// tips are those not yet dismissed, oldest first, and its muscles come most worked first. A set
-// takes about `minutesPerSet` with rest. `practice` is how much a set counts as practice of the
-// exercise itself, from 0 to 1. `plateSides` is how many places its plates go, 0 without any.
+// tips are those not yet dismissed, oldest first, and its muscles come most worked first.
+// `practice` is how much a set counts as practice of the exercise itself, from 0 to 1. `plateSides`
+// is how many places its plates go, 0 without any. `oneSided` is whether a set is done on one side
+// and then the other. `strain` is how much a set strains the whole body, from 0 to 1.
 export type Exercise = ExerciseInput & {
   id: number;
-  minutesPerSet: number;
   practice: number;
   plateSides: number;
+  oneSided: boolean;
+  strain: number;
   hidden: boolean;
   glyph: string | null;
   photo: string | null;

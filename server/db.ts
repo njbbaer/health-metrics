@@ -115,7 +115,7 @@ function firstStatement(db: DatabaseSync, sql: string) {
 // Columns get the frontend's names, and missing notes come back as "". An exercise's tips and
 // muscles, an entry's sets, and a session's intervals come back in order as JSON arrays.
 const EXERCISE = `SELECT id, name, kind, coalesce(notes, '') AS notes,
-  minutes_per_set AS minutesPerSet, practice, plate_sides AS plateSides, hidden, glyph,
+  practice, plate_sides AS plateSides, one_sided AS oneSided, strain, hidden, glyph,
   (SELECT created_at FROM exercise_images WHERE exercise_id = exercises.id AND kind = 'photo') AS photo,
   (SELECT json_group_array(json_object('id', tips.id, 'text', tips.text) ORDER BY tips.id)
     FROM tips WHERE exercise_id = exercises.id AND dismissed_at IS NULL) AS tips,
@@ -139,9 +139,10 @@ const WEIGH_IN = `SELECT id, day, weight_lb AS weight, coalesce(notes, '') AS no
 
 type Row = Record<string, SQLOutputValue>;
 
-function toExercise({ hidden, tips, muscles, ...exercise }: Row) {
+function toExercise({ oneSided, hidden, tips, muscles, ...exercise }: Row) {
   return withPhotoUrl({
     ...exercise,
+    oneSided: oneSided === 1,
     hidden: hidden === 1,
     tips: JSON.parse(tips as string),
     muscles: JSON.parse(muscles as string),
@@ -162,7 +163,9 @@ export function loadData(db: DatabaseSync): Data {
     notes: string;
   }[];
   return {
-    muscles: db.prepare("SELECT id, name, importance FROM muscles ORDER BY id").all() as Muscle[],
+    muscles: db
+      .prepare("SELECT id, name, importance, size FROM muscles ORDER BY id")
+      .all() as Muscle[],
     exercises: db.prepare(`${EXERCISE} ORDER BY id`).all().map(toExercise),
     entries: db.prepare(`${ENTRY} ORDER BY day, id`).all().map(toEntry),
     cardio: db.prepare(`${CARDIO} ORDER BY day, id`).all().map(toCardio),

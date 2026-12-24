@@ -282,9 +282,9 @@
               <template x-if="r.name === 'entry' && usesPlates">
                 <section aria-label="Plates" class="rounded-box bg-base-200 px-4 py-3">
                   <div class="text-xs uppercase tracking-wide text-base-content/75" x-text="plateHint.label"></div>
-                  <!-- A bar seen from the front, with its plates on the left and, when they're split, the right. -->
+                  <!-- A bar seen from the front, with its plates at both ends when they're split, or else in the center. -->
                   <div role="img" :aria-label="plateHint.description" class="mt-2 flex h-16 items-center gap-[3px] overflow-hidden">
-                    <div class="h-1.5 w-3 shrink-0 rounded-full bg-base-content/35"></div>
+                    <div class="h-1.5 rounded-full bg-base-content/35" :class="bothSides ? 'w-3 shrink-0' : 'flex-1'"></div>
                     <template x-for="plate in plateHint.plates.toReversed()">
                       <div class="plate" :data-lb="plate" x-text="plate"></div>
                     </template>

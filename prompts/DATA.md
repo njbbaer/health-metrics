@@ -50,11 +50,13 @@ Write each memory as one short declarative fact. When the time since or until a 
 
 The add screen recommends exercises that balance training across the muscles in `muscles`. A muscle's importance sets its share of training relative to the others. `exercise_muscles` gives how much one set of an exercise counts as a set for each muscle it works, and an exercise's `minutes_per_set` is about how long a set takes, including rest.
 
+An importance of 1 is a typical muscle, and 2 aims for twice its sets. Most are 0.5 to 1.5. Go up to 3 only for a few muscles the user has a particular reason to focus on. Don't tune importance to get a muscle highlighted, since a highlight only means it's behind the others right now.
+
 Give each new exercise its muscles and minutes per set in the production database, as for any other data change:
 
-- 1 is a full set, as much as a set of an exercise aimed at that muscle. A muscle that assists gets about 0.5, as in fractional set counting. Muscles holding a heavy load, like grip on a deadlift, get some credit. Leave out muscles that only steady the body.
+- 1 is a full set, as much as a set of an exercise aimed at that muscle. A muscle that assists gets about 0.5, as in fractional set counting. Muscles holding a heavy load, like grip on a deadlift, get some credit, as do muscles working hard to brace or balance, like the abductors in a split squat. Leave out muscles that only lightly steady the body.
 - Judge from the exercise's machine and setup, and from growth studies over muscle-activity ones where they exist. Check the values against published research.
-- Add a muscle only when being low on it would call for a different exercise. Keep its name short enough for a pill.
+- The muscle list is the same for everyone. Change a muscle's importance to fit the user, but don't add or remove muscles.
 - Minutes per set are 4 for heavy barbell and dumbbell compounds, 3 for machine compounds and carries, and 2, the default, for isolation exercises.
 
 ## Practice
